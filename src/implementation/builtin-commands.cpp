@@ -129,7 +129,7 @@ namespace sfe::commands{
                 }
                 if(entry == std::numeric_limits<bbe::func_id>::max()) throw std::logic_error("No entry point found"s);
                 µs delta = time_execution([&]{
-                    bbe::inter::stringify(compiled.call(entry,{bbe::inter::uint32v{30}}),rbuf);
+                    bbe::inter::stringify(compiled.call(entry,{bbe::inter::uint32v{10}}),rbuf);
                 });
                 std::span<int> a;
                 if(delta.count() < 1000){
@@ -141,7 +141,7 @@ namespace sfe::commands{
             // {
             //     bbe::inter::rtl::CompiledFunctionPool compiled{ed.project().entities()};
             //     µs delta = time_execution([&]{
-            //         bbe::inter::stringify(compiled.call(0,{bbe::inter::uint32v{30}}),rbuf);
+            //         bbe::inter::stringify(compiled.call(0,{bbe::inter::uint32v{10}}),rbuf);
             //     });
             //     if(delta.count() < 1000){
             //         cppp::format_to<u8" in {} µs (rtl inter)"_ts>(rbuf,delta.count());
@@ -168,7 +168,7 @@ namespace sfe::commands{
                 throw std::runtime_error(std::format("GCC failed with: {}"sv,ret));
             }
             if(std::unique_ptr<std::FILE,cppp::static_functor<pclose>> dl{popen(
-                reinterpret_cast<const char*>(cppp::format<u8"./testprog_c {}"_ts>(30).c_str())
+                reinterpret_cast<const char*>(cppp::format<u8"./testprog_c {}"_ts>(10).c_str())
                 ,"r")}){
                 std::array<char8_t,1024uz> buf;
                 while(std::size_t nr = std::fread(buf.data(),1,buf.size(),dl.get())){
