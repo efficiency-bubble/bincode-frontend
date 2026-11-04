@@ -3,12 +3,13 @@
 #include<bbe/function.hpp>
 #include<cppp/variant.hpp>
 #include<cppp/assert.hpp>
+#include<cppp/string.hpp> // AVN rendering
+#include<cppp/vector.hpp>
+#include<bbe/type.hpp>
 #include<bbe/ast.hpp>
 #include<bbe/gc.hpp>
 #include<type_traits>
-#include<concepts>
 #include<cstdint>
-#include<ranges>
 #include<vector>
 #include"commons.hpp"
 #include"graphics.hpp"
@@ -290,11 +291,11 @@ namespace sfe{
                     default: cppp::unreachable();
                 }
             }
-            void cterase(std::uint32_t i){
+            void cterase(std::size_t i){
                 CPPP_ASSERT(data.tag() == TypeVisualNodeType::CT);
-                _children.erase(_children.begin()+i);
+                _children.erase(_children.begin()+cppp::assume_cast<std::ptrdiff_t>(i));
             }
-            void ctpromote(std::uint32_t indx){
+            void ctpromote(std::size_t indx){
                 CPPP_ASSERT(data.tag() == TypeVisualNodeType::CT);
                 TypeVisualNode tmp{std::move(_children[indx])};
                 *this = std::move(tmp);
@@ -536,13 +537,56 @@ namespace sfe{
                         || (tag == VisualNodeType::T && static_cast<TypeVisualNode*>(data)->type() == TypeVisualNodeType::DT
                                                      && !static_cast<TypeVisualNode*>(data)->dt());
                 }
+                bool has_before() const{
+                    switch(tag){
+                        case VisualNodeType::A:
+                            switch(a().get().type()){
+                                using enum bbe::NodeType;
+                                case PACKIND: case CALL: case SETVAR: case FORK:
+                                    return false;
+                                case UINT32: case UINT64: case PACK: case COMMA: case ARG: case ADDROF: case DEREF: case GETVAR: case HAVEVAR: case BOOL: case SINT32: case FNSYM: case OVERCALL: case EXTERN_OR_INTRIN: case NTYPE:
+                                    return true;
+                            }
+                            cppp::unreachable();
+                        case VisualNodeType::T:
+                            // TODO: check for pointer types?
+                            return true;
+                        case VisualNodeType::F:
+                        case VisualNodeType::O:
+                            return true;
+                        case VisualNodeType::P:
+                            return false;
+                    }
+                    cppp::unreachable();
+                }
+                bool has_after() const{
+                    switch(tag){
+                        case VisualNodeType::A:
+                            switch(a().get().type()){
+                                using enum bbe::NodeType;
+                                case DEREF: case ADDROF: case SETVAR: case HAVEVAR: case FORK:
+                                    return false;
+                                case UINT32: case UINT64: case PACK: case COMMA: case PACKIND: case ARG: case CALL: case GETVAR: case BOOL: case SINT32: case FNSYM: case OVERCALL: case EXTERN_OR_INTRIN: case NTYPE:
+                                    return true;
+                            }
+                            cppp::unreachable();
+                        case VisualNodeType::T:
+                            // TODO: check for pointer types?
+                            return true;
+                        case VisualNodeType::F:
+                        case VisualNodeType::O:
+                        case VisualNodeType::P:
+                            return false;
+                    }
+                    cppp::unreachable();
+                }
         };
     }
     using VisualNodeReference = detail::VisualNodeReference<true>;
     using MutableVisualNodeReference = detail::VisualNodeReference<false>;
     struct PathEntry{
         MutableVisualNodeReference p;
-        std::uint32_t index;
+        std::size_t index;
     };
     class Breadcrumbs{
         ProjectVisualNode _root;
@@ -577,7 +621,7 @@ namespace sfe{
             MutableVisualNodeReference top(){
                 return has_nesting()?etop().p:_root;
             }
-            std::uint32_t top_index() const{
+            std::size_t top_index() const{
                 return etop().index;
             }
             VisualNodeReference below_top() const{
@@ -594,7 +638,7 @@ namespace sfe{
             void leave_opt(){
                 if(has_nesting()) path.pop_back();
             }
-            void enter(std::uint32_t index){
+            void enter(std::size_t index){
                 path.emplace_back(top().nth_child(index),index);
             }
             bool is_first_child() const{
@@ -628,17 +672,17 @@ namespace sfe{
                 crumbs.home();
                 after = false;
             }
-            void enter(std::uint32_t c){
+            void enter(std::size_t c){
                 crumbs.enter(c);
             }
-            void enter(std::uint32_t c,bool from_right){
+            void enter(std::size_t c,bool from_right){
                 enter(c);
                 after = from_right;
             }
             void leave(){
                 crumbs.leave();
             }
-            std::uint32_t index_of_selection() const{
+            std::size_t index_of_selection() const{
                 return crumbs.top_index();
             }
             VisualNodeReference selected() const{

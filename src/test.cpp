@@ -90,10 +90,10 @@ bool keydown(sfe::Toast& toast,sfe::Project& proj,sfe::CodeEntry& ed,const sfe::
             }
             if(ed.cursor().selected2().type() == sfe::VisualNodeType::A && ed.cursor().selected2().a().get().type() == bbe::NodeType::COMMA){
                 if(!(ke.mods()&(sfe::KeyModifiers::CTRL|sfe::KeyModifiers::SHIFT|sfe::KeyModifiers::ALT))&&ke.key()==SDLK_RETURN){
-                    std::uint32_t indx = ed.cursor().index_of_selection();
+                    std::size_t indx = ed.cursor().index_of_selection();
                     bool aft = ed.cursor().is_after();
                     ed.cursor().leave();
-                    ed.cursor().selected().a().insert(indx+aft,bbe::NodeType::NTYPE);
+                    ed.cursor().selected().a().insert(cppp::assume_cast<std::uint32_t>(indx+aft),bbe::NodeType::NTYPE);
                     ed.cursor().enter(indx+1uz,aft);
                 }
             }

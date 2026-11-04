@@ -1,5 +1,5 @@
-#include<cppp/format.hpp>
 #include<sfe/uitree.hpp>
+#include<cppp/format.hpp>
 #include<cppp/rtl.hpp>
 namespace sfe{
     using namespace std::literals;
@@ -166,7 +166,6 @@ namespace sfe{
                 _children[0uz].draw(gc,errors,names,cursor,pos,right,left,altmode);
                 cursor_pos = pos;
                 break;
-            case UINT32SYM:
             case UINT64:
                 // TODO
                 gc.draw_wrapped_text_at_cursor(cppp::format<u8"**unimplemented: {}**"_ts>(std::to_underlying(node->type())),pos,right,left,1.0f,selected?RED:WHITE);
