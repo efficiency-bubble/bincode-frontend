@@ -248,7 +248,7 @@ int main(){
     kc.register_node(SDLK_L,{bbe::NodeType::HAVEVAR,0,2});
     kc.register_node(SDLK_Q,{bbe::NodeType::EXTERN_OR_INTRIN,0,0});
     kc.register_node({sfe::KeyModifiers::SHIFT,SDLK_Q},{bbe::NodeType::EXTERN_OR_INTRIN,bbe::Function::INTR_EXTERN,0});
-    kc.register_node({sfe::KeyModifiers::SHIFT,SDLK_8},{bbe::NodeType::PACK,0,1});
+    kc.register_node({sfe::KeyModifiers::SHIFT,SDLK_LEFTBRACKET},{bbe::NodeType::PACK,0,1});
     
     proj.names().name_defined_type(proj.entities().types()[bbe::T_VOID],{u8"void"s,sfe::WHITE});
     proj.names().name_defined_type(proj.entities().types()[bbe::T_BOOL],{u8"bool"s,sfe::WHITE});

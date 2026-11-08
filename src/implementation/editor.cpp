@@ -15,25 +15,34 @@ namespace sfe{
         }
     }
     void CodeEntry::navigate(bool right,bool fast){
+        if(_cursor.selected().is_placeholder()) _cursor.set_after(right);
         if(right){
             if(_cursor.is_after()){
                 if(!_cursor.is_nested()){
                     _cursor.set_after(false); // wrap around the outside
                     return;
                 }
-                std::size_t ci;
-                do{
-                    if(!_cursor.is_nested()) return;
-                    ci = _cursor.index_of_selection() + 1uz;
+                if(fast){
+                    std::size_t ci;
+                    do  {
+                        ci = _cursor.index_of_selection() + 1uz;
+                        _cursor.leave();
+                        if(std::size_t maxi = _cursor.selected().num_children();ci < maxi){
+                            _cursor.enter(ci);
+                            _cursor.set_after(false);
+                            cascade_forwards(_cursor);
+                            return;
+                        }
+                    }while(_cursor.is_nested() && !_cursor.selected().has_after());
+                    // cursor is still after
+                }else{
+                    std::size_t ci = _cursor.index_of_selection() + 1uz;
                     _cursor.leave();
                     if(std::size_t maxi = _cursor.selected().num_children();ci < maxi){
                         _cursor.enter(ci);
                         _cursor.set_after(false);
-                        if(fast) cascade_forwards(_cursor);
-                        return;
                     }
-                }while(!_cursor.selected().has_after());
-                // cursor is still after
+                }
             }else if(_cursor.selected().num_children()){
                 _cursor.enter(0);
                 if(fast) cascade_forwards(_cursor);
@@ -46,19 +55,27 @@ namespace sfe{
                     _cursor.set_after(true); // wrap around the outside
                     return;
                 }
-                std::size_t ci;
-                do{
-                    if(!_cursor.is_nested()) return;
-                    ci = _cursor.index_of_selection();
+                if(fast){
+                    std::size_t ci;
+                    do{
+                        ci = _cursor.index_of_selection();
+                        _cursor.leave();
+                        if(ci){
+                            _cursor.enter(ci - 1uz);
+                            _cursor.set_after(true);
+                            if(fast) cascade_backwards(_cursor);
+                            break;
+                        }
+                    }while(_cursor.is_nested() && !_cursor.selected().has_before());
+                    // cursor is still before
+                }else{
+                    std::size_t ci = _cursor.index_of_selection();
                     _cursor.leave();
                     if(ci){
-                        _cursor.set_after(true);
                         _cursor.enter(ci - 1uz);
-                        if(fast) cascade_backwards(_cursor);
-                        break;
+                        _cursor.set_after(true);
                     }
-                }while(!_cursor.selected().has_before());
-                // cursor is still before
+                }
             }else if(std::size_t nc = _cursor.selected().num_children()){
                 _cursor.enter(nc - 1uz);
                 if(fast) cascade_backwards(_cursor);
