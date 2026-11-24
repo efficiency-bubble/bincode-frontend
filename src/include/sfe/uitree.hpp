@@ -241,6 +241,9 @@ namespace sfe{
                 data.emplace<TypeVisualNodeType::DT>(nullptr);
                 _children.clear();
             }
+            bool is_dtblank() const{
+                return data.tag() == TypeVisualNodeType::DT && !dt();
+            }
             void dtblank(){
                 m_dt() = nullptr;
                 _children.clear();
@@ -300,7 +303,7 @@ namespace sfe{
                 TypeVisualNode tmp{std::move(_children[indx])};
                 *this = std::move(tmp);
             }
-            void draw(const GraphicsContext&,const bbe::ErrorDatabase&,const NameDatabase&,const UICursor&,cppp::fvec2& pos,float right,float left,bool altmode) const;
+            void draw(const GraphicsContext&,const NameDatabase&,const UICursor&,cppp::fvec2& pos,float right,float left) const;
     };
     class FunctionVisualNode{
         TypeVisualNode retv;
@@ -359,8 +362,8 @@ namespace sfe{
                 func->signature().set_return(r);
                 retv.update(r);
             }
-            void traceself(bbe::EntitySweeper& swp) const{
-                swp.trace_function(func);
+            void updself(const bbe::EntitySweeper& swp) const{
+                func = &swp.new_function_location(*func);
                 _body.moved(func->ast());
             }
             cppp::str& cname(){
@@ -370,7 +373,7 @@ namespace sfe{
     };
     class OverloadSetVisualNode{
         std::vector<FunctionVisualNode> _children;
-        bbe::OverloadSet* os;
+        mutable bbe::OverloadSet* os;
         public:
             OverloadSetVisualNode(bbe::OverloadSet& o) : os(&o){
                 for(const bbe::Function& f : o){
@@ -399,9 +402,11 @@ namespace sfe{
                     return &vn.get() == p;
                 }));
             }
-            void tracef(bbe::EntitySweeper& swp) const{
+            void trace(bbe::EntitySweeper& swp) const{
+                swp.trace_overload_set(os);
+                
                 for(const FunctionVisualNode& f : _children){
-                    f.traceself(swp);
+                    f.updself(swp);
                 }
             }
             void draw(const GraphicsContext&,const bbe::ErrorDatabase&,const NameDatabase&,const UICursor&,cppp::fvec2& pos,bool altmode) const;
@@ -424,9 +429,9 @@ namespace sfe{
             const bbe::ProjectEntitiesPool& get() const{
                 return *proj;
             }
-            void ptracef(bbe::EntitySweeper& swp) const{
+            void trace(bbe::EntitySweeper& swp) const{
                 for(const OverloadSetVisualNode& o : _children){
-                    o.tracef(swp);
+                    o.trace(swp);
                 }
             }
             void addo(bbe::OverloadSet& os){

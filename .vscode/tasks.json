@@ -6,7 +6,6 @@
             "command": "make",
             "args": [
                 "-j",
-                "7",
                 "bin/test_debug"
             ],
             "problemMatcher": "$gcc"

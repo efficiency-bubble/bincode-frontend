@@ -1,6 +1,7 @@
 #pragma once
 #include"commons.hpp"
 #include"commands.hpp"
+#include"uitree.hpp"
 #include<SDL3/SDL_keycode.h>
 #include<SDL3/SDL_events.h>
 #include<cppp/string.hpp> // stringifying keybinds
@@ -60,6 +61,9 @@ namespace sfe{
             KeyModifiers mods() const{
                 return _mods;
             }
+            bool modless(){
+                return !(_mods&(KeyModifiers::CTRL|KeyModifiers::SHIFT|KeyModifiers::ALT));
+            }
             bool operator==(const Keypress& other) const{
                 return _key == other._key && _mods == other._mods;
             }
@@ -89,22 +93,34 @@ namespace sfe{
                 return false;
             }
     };
-    struct NodeProperties{
+    struct ANodeProperties{
         constexpr static std::uint32_t N_ARY = std::numeric_limits<std::uint32_t>::max();
         bbe::NodeType nt;
         std::uint32_t prim;
         std::uint32_t arity;
     };
+    struct CTNodeProperties{
+        MTSCompoundTypeCategory cat;
+        std::size_t arity;
+    };
     class CodeEntry;
     class NodeKeyConfig{
-        std::unordered_map<Keypress,NodeProperties> suffix;
-        std::unordered_map<Keypress,NodeProperties> replace;
+        std::unordered_map<Keypress,ANodeProperties> canodes;
+        std::unordered_map<Keypress,ANodeProperties> lanodes;
+        std::unordered_map<Keypress,CTNodeProperties> ctnodes;
+        std::unordered_map<Keypress,bbe::type_id> dtnodes;
         public:
-            void register_key(Keypress kc,NodeProperties prop){
-                suffix.try_emplace(kc,prop);
+            void register_can(Keypress kc,ANodeProperties prop){
+                canodes.try_emplace(kc,prop);
             }
-            void register_node(Keypress kc,NodeProperties prop){
-                replace.try_emplace(kc,prop);
+            void register_ctn(Keypress kc,CTNodeProperties prop){
+                ctnodes.try_emplace(kc,prop);
+            }
+            void register_lan(Keypress kc,ANodeProperties prop){
+                lanodes.try_emplace(kc,prop);
+            }
+            void register_dtn(Keypress kc,bbe::type_id dtid){
+                dtnodes.try_emplace(kc,dtid);
             }
             bool handle(CodeEntry& e,Keypress k) const;
     };

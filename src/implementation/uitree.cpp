@@ -219,12 +219,10 @@ namespace sfe{
         }
     }
     
-    void TypeVisualNode::draw(const GraphicsContext& gc,const bbe::ErrorDatabase&,const NameDatabase& names,const UICursor& cursor,cppp::fvec2& pos,float right,float left,bool altmode) const{
+    void TypeVisualNode::draw(const GraphicsContext& gc,const NameDatabase& names,const UICursor& cursor,cppp::fvec2& pos,float right,float left) const{
         cppp::fvec2 start_pos = pos;
         cppp::fvec2 cursor_pos;
         bool selected = cursor.selected().is(*this);
-        // TODO
-        static_cast<void>(altmode);
         switch(data.tag()){
             case TypeVisualNodeType::DT: {
                 if(dt()){
@@ -238,7 +236,29 @@ namespace sfe{
                 break;
             }
             case TypeVisualNodeType::CT:
-                gc.draw_wrapped_text_at_cursor(u8"/* unimplemented */"s,pos,right,left,1.0f,WHITE);
+                switch(ct()){
+                    case MTSCompoundTypeCategory::PACK:
+                        gc.draw_wrapped_text_at_cursor(u8"("s,pos,right,left,1.0f,WHITE);
+                        for(std::size_t i=0uz;i<_children.size();++i){
+                            if(i) gc.draw_wrapped_text_at_cursor(u8","s,pos,right,left,1.0f,WHITE);
+                            _children[i].draw(gc,names,cursor,pos,right,left);
+                        }
+                        gc.draw_wrapped_text_at_cursor(u8")"s,pos,right,left,1.0f,WHITE);
+                        break;
+                    case MTSCompoundTypeCategory::FUNCTION_POINTER:
+                        _children[0uz].draw(gc,names,cursor,pos,right,left);
+                        gc.draw_wrapped_text_at_cursor(u8"("s,pos,right,left,1.0f,WHITE);
+                        for(std::size_t i=1uz;i<_children.size();++i){
+                            if(i > 1uz) gc.draw_wrapped_text_at_cursor(u8","s,pos,right,left,1.0f,WHITE);
+                            _children[i].draw(gc,names,cursor,pos,right,left);
+                        }
+                        gc.draw_wrapped_text_at_cursor(u8")"s,pos,right,left,1.0f,WHITE);
+                        break;
+                    case MTSCompoundTypeCategory::POINTER:
+                        _children[0uz].draw(gc,names,cursor,pos,right,left);
+                        gc.draw_wrapped_text_at_cursor(u8"*"s,pos,right,left,1.0f,WHITE);
+                        break;
+                }
                 cursor_pos = pos;
                 break;
             default: cppp::unreachable();
@@ -264,10 +284,10 @@ namespace sfe{
             gc.draw_text_at_cursor(u8"("sv,line_1,1.0f,WHITE);
             for(std::size_t i=0uz;i<parv.size();++i){
                 if(i) gc.draw_text_at_cursor(u8","sv,line_1,1.0f,WHITE);
-                parv[i].draw(gc,errors,names,cursor,line_1,gc.cmap().win_size().x()-10.0f,pos.x(),altmode);
+                parv[i].draw(gc,names,cursor,line_1,gc.cmap().win_size().x()-10.0f,pos.x());
             }
             gc.draw_text_at_cursor(u8") -> "sv,line_1,1.0f,WHITE);
-            retv.draw(gc,errors,names,cursor,line_1,gc.cmap().win_size().x()-10.0f,pos.x(),altmode);
+            retv.draw(gc,names,cursor,line_1,gc.cmap().win_size().x()-10.0f,pos.x());
             gc.draw_text_at_cursor(u8":"sv,line_1,1.0f,WHITE);
             right_x = line_1.x();
         }

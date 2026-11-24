@@ -208,7 +208,7 @@ namespace sfe::commands{
         std::size_t fn = ed.project().entities().functions().size();
         std::size_t tn = ed.project().entities().types().size();
         bbe::EntitySweeper swp{ed.project().entities().begin_gc()};
-        ed.code().root().ptracef(swp);
+        ed.code().root().trace(swp);
         ed.project().names().update(swp);
         ed.project().entities().end_gc(std::move(swp));
         cppp::println<u8"Collected {} function(s) and {} type(s)"_ts>(fn-ed.project().entities().functions().size(),tn-ed.project().entities().types().size());

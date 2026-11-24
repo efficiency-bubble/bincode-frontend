@@ -110,13 +110,22 @@ namespace sfe{
                             }
                             std::size_t ti = _cursor.index_of_selection();
                             _cursor.leave();
-                            _cursor.set_after(false);
-                            if(bbe::can_pop_back_from(_cursor.selected().a().get())){
+                            const ASTVisualNode& pavn = _cursor.selected().a();
+                            if(std::size_t limit=bbe::nc_preserve_limit(pavn.get().type());pavn.get().children().size() > limit){
                                 _cursor.selected().a().erase(cppp::assume_cast<std::uint32_t>(ti));
-                                if(ti) _cursor.enter(ti-1uz,true);
+                                _cursor.set_after(true);
+                                if(ti > limit){
+                                    _cursor.enter(ti-1uz,true);
+                                }
                             }else if(_cursor.selected().a().get().children().size() == 2uz){
                                 [[assume(ti <= 1uz)]];
-                                _cursor.selected().a().promote(1_u32-cppp::assume_cast<std::uint32_t>(ti));
+                                if(ti){
+                                    _cursor.selected().a().promote(0_u32);
+                                    _cursor.set_after(true);
+                                }else{
+                                    _cursor.selected().a().promote(1_u32);
+                                    _cursor.set_after(false);
+                                }
                             }else{
                                 // can't drop down multiple nodes, just delete them
                                 _cursor.selected().a().clear();

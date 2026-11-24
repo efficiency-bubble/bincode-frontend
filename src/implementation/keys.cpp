@@ -1,9 +1,8 @@
 #include<sfe/keys.hpp>
 #include<sfe/uitree.hpp>
 #include<sfe/editor.hpp>
-#include<concepts>
 namespace sfe{
-    static void steal_lhs(ASTVisualNode& outervn,bbe::ASTNode&& node){
+    static void asteal_lhs(ASTVisualNode& outervn,bbe::ASTNode&& node){
         ASTVisualNode oldvn{std::move(outervn)};
         bbe::ASTNode& outeran = oldvn.modify().release();
         bbe::ASTNode oldan{std::exchange(outeran,std::move(node))};
@@ -11,29 +10,59 @@ namespace sfe{
         oldvn.moved(outeran.children()[0_u32]);
         outervn.repoint_reusing_first_child(outeran,std::move(oldvn));
     }
-    static void builtin_n_ary(ASTVisualNode& sel,bbe::NodeType nt,std::uint32_t prim,CodeEntry& ed,std::uint32_t arity){
-        bool second = (arity > 1) && (sel.get().type() != bbe::NodeType::NTYPE);
-        steal_lhs(sel,{nt,prim,arity,bbe::null_initialize});
+    static void builtin_n_ary_a(ASTVisualNode& sel,ANodeProperties aprop,CodeEntry& ed){
+        bool second = (aprop.arity > 1) && (sel.get().type() != bbe::NodeType::NTYPE);
+        asteal_lhs(sel,{aprop.nt,aprop.prim,aprop.arity,bbe::null_initialize});
+        ed.cursor().enter(second,false);
+    }
+    static void tsteal_lhs(TypeVisualNode& outervn,MTSCompoundTypeCategory cat){
+        TypeVisualNode oldvn{std::exchange(outervn,cat)};
+        outervn.ctappend(std::move(oldvn));
+    }
+    static void builtin_n_ary_t(TypeVisualNode& sel,CodeEntry& ed,CTNodeProperties tprop){
+        bool second = (tprop.arity > 1uz) && !sel.is_dtblank();
+        tsteal_lhs(sel,tprop.cat);
+        while(--tprop.arity) sel.ctappend(vn_from_dt);
         ed.cursor().enter(second,false);
     }
     bool NodeKeyConfig::handle(CodeEntry& e,Keypress k) const{
-        if(e.cursor().selected().type() == VisualNodeType::A){
-            if(e.cursor().selected().a().get().type() == bbe::NodeType::NTYPE){
-                if(auto it=replace.find(k);it!=replace.end()){
-                    if(it->second.arity){
-                        e.cursor().selected().a().update_fromnone({it->second.nt,it->second.prim,it->second.arity,bbe::null_initialize});
-                        e.cursor().enter(0,false);
-                    }else{
-                        e.cursor().selected().a().update_fromnone({it->second.nt,it->second.prim});
-                        e.cursor().set_after(true);
+        switch(e.cursor().selected().type()){
+            case VisualNodeType::A: {
+                ASTVisualNode& a = e.cursor().selected().a();
+                if(a.get().type() == bbe::NodeType::NTYPE){
+                    if(auto it=lanodes.find(k);it!=lanodes.end()){
+                        if(it->second.arity){
+                            a.update_fromnone({it->second.nt,it->second.prim,it->second.arity,bbe::null_initialize});
+                            e.cursor().enter(0,false);
+                        }else{
+                            a.update_fromnone({it->second.nt,it->second.prim});
+                            e.cursor().set_after(true);
+                        }
+                        return true;
                     }
+                }
+                if(auto it=canodes.find(k);it!=canodes.end()){
+                    builtin_n_ary_a(a,it->second,e);
                     return true;
                 }
+                break;
             }
-            if(auto it=suffix.find(k);it!=suffix.end()){
-                builtin_n_ary(e.cursor().selected().a(),it->second.nt,it->second.prim,e,it->second.arity);
-                return true;
+            case VisualNodeType::T: {
+                TypeVisualNode& t = e.cursor().selected().t();
+                if(t.is_dtblank()){
+                    if(auto it=dtnodes.find(k);it!=dtnodes.end()){
+                        t.dtset(e.proj().types()[it->second]);
+                        e.cursor().set_after(true);
+                        return true;
+                    }
+                }
+                if(auto it=ctnodes.find(k);it!=ctnodes.end()){
+                    builtin_n_ary_t(t,e,it->second);
+                    return true;
+                }
+                break;
             }
+            default:;
         }
         return false;
     }

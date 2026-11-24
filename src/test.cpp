@@ -23,7 +23,8 @@ cppp::fvec3 new_chroma(){
         cppp::fvec3{0.11764705882352941f,0.6470588235294118f,0.8980392156862745f},
         cppp::fvec3{0.5137254901960784f,0.9019607843137255f,0.11764705882352941f},
         cppp::fvec3{0.9254901960784314f,0.2901960784313726f,0.7529411764705882f},
-        cppp::fvec3{0.9294117647058824f,0.47843137254901963f,0.2901960784313726f}
+        cppp::fvec3{0.9294117647058824f,0.47843137254901963f,0.2901960784313726f},
+        cppp::fvec3{0.9254901960784314f,0.2901960784313726f,0.7529411764705882f}
     };
     static std::size_t i = 0uz;
     cppp::fvec3 ret = chromas[i++];
@@ -54,9 +55,19 @@ bool handle_numeric(sfe::ASTVisualNode& sel,SDL_Keycode key,sfe::Toast& toast){
 }
 bool keydown(sfe::Toast& toast,sfe::Project& proj,sfe::CodeEntry& ed,const sfe::NodeKeyConfig& kc,sfe::Keypress ke){
     if(kc.handle(ed,ke)) return true;
+    if(!ke.modless()) return false;
     sfe::MutableVisualNodeReference sel = ed.cursor().selected();
     switch(sel.type()){
         case sfe::VisualNodeType::A: {
+            if(ke.key() == SDLK_COMMA){
+                if(sfe::MutableVisualNodeReference sel2=ed.cursor().selected2();sel2.type() == sfe::VisualNodeType::A && bbe::nchld_of(sel2.a().get().type()) == bbe::VARIABLE){
+                    std::size_t indx = ed.cursor().index_of_selection();
+                    bool aft = ed.cursor().is_after();
+                    sel2.a().insert(cppp::assume_cast<std::uint32_t>(indx+aft),bbe::NodeType::NTYPE);
+                    ed.cursor().next_sibling();
+                    break;
+                }
+            }
             switch(sel.a().get().type()){
                 using enum bbe::NodeType;
                 case BOOL:
@@ -67,16 +78,12 @@ bool keydown(sfe::Toast& toast,sfe::Project& proj,sfe::CodeEntry& ed,const sfe::
                     break;
                 case UINT32: case FNSYM: case COMMA: case PACKIND: case GETVAR: case HAVEVAR: case EXTERN_OR_INTRIN:
                     if(ed.cursor().is_after()){
-                        if(!(ke.mods()&(sfe::KeyModifiers::CTRL|sfe::KeyModifiers::SHIFT|sfe::KeyModifiers::ALT))){
-                            if(handle_numeric(sel.a(),ke.key(),toast)) return true;
-                        }
+                        if(handle_numeric(sel.a(),ke.key(),toast)) return true;
                     }
                     break;
                 case OVERCALL:
                     if(ed.cursor().is_after()){
-                        if(!(ke.mods()&(sfe::KeyModifiers::CTRL|sfe::KeyModifiers::SHIFT|sfe::KeyModifiers::ALT))){
-                            if(handle_numeric(sel.a(),ke.key(),toast)) return true;
-                        }
+                        if(handle_numeric(sel.a(),ke.key(),toast)) return true;
                     }
                     [[fallthrough]];
                 case CALL:
@@ -88,113 +95,98 @@ bool keydown(sfe::Toast& toast,sfe::Project& proj,sfe::CodeEntry& ed,const sfe::
                     break;
                 default:;
             }
-            if(ed.cursor().selected2().type() == sfe::VisualNodeType::A && ed.cursor().selected2().a().get().type() == bbe::NodeType::COMMA){
-                if(!(ke.mods()&(sfe::KeyModifiers::CTRL|sfe::KeyModifiers::SHIFT|sfe::KeyModifiers::ALT))&&ke.key()==SDLK_RETURN){
-                    std::size_t indx = ed.cursor().index_of_selection();
-                    bool aft = ed.cursor().is_after();
-                    ed.cursor().leave();
-                    ed.cursor().selected().a().insert(cppp::assume_cast<std::uint32_t>(indx+aft),bbe::NodeType::NTYPE);
-                    ed.cursor().enter(indx+1uz,aft);
-                }
-            }
             break;
         }
         case sfe::VisualNodeType::F: {
             sfe::FunctionVisualNode& f = sel.f();
-            if(!(ke.mods()&(sfe::KeyModifiers::CTRL|sfe::KeyModifiers::SHIFT|sfe::KeyModifiers::ALT))){
-                switch(ke.key()){
-                    case SDLK_BACKSPACE:
-                        ed.cursor().leave();
-                        ed.cursor().selected().o().erasef(f.get());
-                        break;
-                    case SDLK_RETURN:
-                        f.addp(proj.entities().types()[bbe::T_VOID]);
-                        break;
-                    case SDLK_F:
-                        if(bbe::type_id tid=f.get().ast().result_type();tid != bbe::T_ERROR){
-                            f.setr(proj.entities().types()[tid]);
-                        }
-                        break;
-                }
+            switch(ke.key()){
+                case SDLK_BACKSPACE:
+                    ed.cursor().leave();
+                    ed.cursor().selected().o().erasef(f.get());
+                    break;
+                case SDLK_RETURN:
+                    f.addp(proj.entities().types()[bbe::T_VOID]);
+                    break;
+                case SDLK_F:
+                    if(bbe::type_id tid=f.get().ast().result_type();tid != bbe::T_ERROR){
+                        f.setr(proj.entities().types()[tid]);
+                    }
+                    break;
             }
             break;
         }
         case sfe::VisualNodeType::O: {
             sfe::OverloadSetVisualNode& o = sel.o();
-            if(!(ke.mods()&(sfe::KeyModifiers::CTRL|sfe::KeyModifiers::SHIFT|sfe::KeyModifiers::ALT))){
-                switch(ke.key()){
-                    case SDLK_BACKSPACE:
-                        ed.cursor().leave();
-                        ed.cursor().selected().p().eraseo(o.get());
-                        break;
-                    case SDLK_RETURN: {
-                        const bbe::TypeInfo& b_uint32{proj.entities().types()[bbe::T_UINT32]};
-                        bbe::Function& fn = proj.entities().functions().emplace(bbe::FunctionSignature{b_uint32,{b_uint32}});
-                        fn.cname() = cppp::format<u8"fn{}"_ts>(fn.index());
-                        o.addf(fn);
-                        break;
-                    }
+            switch(ke.key()){
+                case SDLK_BACKSPACE:
+                    ed.cursor().leave();
+                    ed.cursor().selected().p().eraseo(o.get());
+                    break;
+                case SDLK_RETURN: {
+                    const bbe::TypeInfo& b_uint32{proj.entities().types()[bbe::T_UINT32]};
+                    bbe::Function& fn = proj.entities().functions().emplace(bbe::FunctionSignature{b_uint32,{b_uint32}});
+                    fn.cname() = cppp::format<u8"fn{}"_ts>(fn.index());
+                    o.addf(fn);
+                    break;
                 }
             }
             break;
         }
-        case sfe::VisualNodeType::P: {
-            if(!(ke.mods()&(sfe::KeyModifiers::CTRL|sfe::KeyModifiers::SHIFT|sfe::KeyModifiers::ALT))){
-                switch(ke.key()){
-                    case SDLK_RETURN: {
-                        bbe::OverloadSet& os = proj.entities().overloads().emplace();
-                        proj.names().name_overload_set(os.index(),{u8"_unnamed"s,new_chroma()});
-                        ed.root().addo(os);
-                        break;
-                    }
+        case sfe::VisualNodeType::P:
+            switch(ke.key()){
+                case SDLK_RETURN: {
+                    bbe::OverloadSet& os = proj.entities().overloads().emplace();
+                    proj.names().name_overload_set(os.index(),{u8"_unnamed"s,new_chroma()});
+                    ed.root().addo(os);
+                    break;
                 }
             }
             break;
-        }
         case sfe::VisualNodeType::T: {
             sfe::TypeVisualNode& t = sel.t();
-            if(!(ke.mods()&(sfe::KeyModifiers::CTRL|sfe::KeyModifiers::SHIFT|sfe::KeyModifiers::ALT))){
-                if(t.type() == sfe::TypeVisualNodeType::CT){
-                    if(t.ct() == sfe::MTSCompoundTypeCategory::PACK){
-                        switch(ke.key()){
-                            case SDLK_RETURN:
-                                t.ctappend({sfe::vn_from_dt});
-                                break;
-                        }
+            if(ke.key() == SDLK_COMMA){
+                if(sfe::MutableVisualNodeReference sel2=ed.cursor().selected2();sel2.type() == sfe::VisualNodeType::T && bbe::nchld_of(sel2.a().get().type()) == bbe::VARIABLE){
+                    std::size_t indx = ed.cursor().index_of_selection();
+                    bool aft = ed.cursor().is_after();
+                    sel2.a().insert(cppp::assume_cast<std::uint32_t>(indx+aft),bbe::NodeType::NTYPE);
+                    ed.cursor().next_sibling();
+                    break;
+                }
+            }
+            if(t.type() == sfe::TypeVisualNodeType::CT){
+                if(t.ct() == sfe::MTSCompoundTypeCategory::PACK){
+                    switch(ke.key()){
+                        case SDLK_RETURN:
+                            t.ctappend({sfe::vn_from_dt});
+                            break;
                     }
-                }else if(const bbe::TypeInfo* dt=t.dt()){
-                    if(ed.cursor().is_after()){
-                        switch(ke.key()){
-                            case SDLK_BACKSPACE:
-                                if(dt->index()){
-                                    t.dtset(proj.entities().types()[dt->index() / 10]);
-                                    return true;
-                                }
-                                break;
-                            case SDLK_0: case SDLK_1: case SDLK_2: case SDLK_3: case SDLK_4:
-                            case SDLK_5: case SDLK_6: case SDLK_7: case SDLK_8: case SDLK_9: {
-                                std::uint64_t new_num = static_cast<std::uint64_t>(dt->index())*10+static_cast<std::uint64_t>(ke.key()-SDLK_0);
-                                if(std::in_range<bbe::type_id>(new_num) && static_cast<bbe::type_id>(new_num) < proj.entities().types().size()){
-                                    const bbe::TypeInfo& dt = proj.entities().types()[static_cast<bbe::type_id>(new_num)];
-                                    if(dt.type() == bbe::TypeCategory::DTYPE){
-                                        t.dtset(dt);
-                                    }else{
-                                        using namespace std::chrono_literals;
-                                        toast.reset(u8"Not a dtype!"s,810ms);
-                                    }
-                                }else{
-                                    using namespace std::chrono_literals;
-                                    toast.reset(u8"Overflow!"s,810ms);
-                                }
+                }
+            }else if(const bbe::TypeInfo* dt=t.dt()){
+                if(ed.cursor().is_after()){
+                    switch(ke.key()){
+                        case SDLK_BACKSPACE:
+                            if(dt->index()){
+                                t.dtset(proj.entities().types()[dt->index() / 10]);
                                 return true;
                             }
-                        }
-                    }
-                }else{
-                    switch(ke.key()){
-                        case SDLK_F:
-                            t.dtset(proj.entities().types()[bbe::T_VOID]);
                             break;
+                        case SDLK_0: case SDLK_1: case SDLK_2: case SDLK_3: case SDLK_4:
+                        case SDLK_5: case SDLK_6: case SDLK_7: case SDLK_8: case SDLK_9: {
+                            std::uint64_t new_num = static_cast<std::uint64_t>(dt->index())*10+static_cast<std::uint64_t>(ke.key()-SDLK_0);
+                            if(std::in_range<bbe::type_id>(new_num) && static_cast<bbe::type_id>(new_num) < proj.entities().types().size()){
+                                const bbe::TypeInfo& dt = proj.entities().types()[static_cast<bbe::type_id>(new_num)];
+                                if(dt.type() == bbe::TypeCategory::DTYPE){
+                                    t.dtset(dt);
+                                }else{
+                                    using namespace std::chrono_literals;
+                                    toast.reset(u8"Not a dtype!"s,810ms);
+                                }
+                            }else{
+                                using namespace std::chrono_literals;
+                                toast.reset(u8"Overflow!"s,810ms);
+                            }
+                            return true;
+                        }
                     }
                 }
             }
@@ -231,24 +223,30 @@ int main(){
     sfe::Project proj;
     bbe::ErrorDatabase edb;
     sfe::NodeKeyConfig kc;
-    kc.register_key({sfe::KeyModifiers::SHIFT,SDLK_9},{bbe::NodeType::CALL,0,2});
-    kc.register_key(SDLK_COMMA,{bbe::NodeType::COMMA,0,2});
-    kc.register_key(SDLK_LEFTBRACKET,{bbe::NodeType::PACKIND,0,1});
-    kc.register_key({sfe::KeyModifiers::SHIFT,SDLK_8},{bbe::NodeType::DEREF,0,1});
-    kc.register_key({sfe::KeyModifiers::SHIFT,SDLK_7},{bbe::NodeType::ADDROF,0,1});
-    kc.register_key({sfe::KeyModifiers::SHIFT,SDLK_SLASH},{bbe::NodeType::FORK,0,3});
+    kc.register_can({sfe::KeyModifiers::SHIFT,SDLK_9},{bbe::NodeType::CALL,0,2});
+    kc.register_can(SDLK_SEMICOLON,{bbe::NodeType::COMMA,0,2});
+    kc.register_can(SDLK_LEFTBRACKET,{bbe::NodeType::PACKIND,0,1});
+    kc.register_can({sfe::KeyModifiers::SHIFT,SDLK_8},{bbe::NodeType::DEREF,0,1});
+    kc.register_can({sfe::KeyModifiers::SHIFT,SDLK_7},{bbe::NodeType::ADDROF,0,1});
+    kc.register_can({sfe::KeyModifiers::SHIFT,SDLK_SLASH},{bbe::NodeType::FORK,0,3});
     
-    kc.register_node(SDLK_A,{bbe::NodeType::ARG,0,0});
-    kc.register_node(SDLK_C,{bbe::NodeType::OVERCALL,0,0});
-    kc.register_node(SDLK_E,{bbe::NodeType::BOOL,0,0});
-    kc.register_node(SDLK_D,{bbe::NodeType::UINT32,0,0});
-    kc.register_node(SDLK_S,{bbe::NodeType::SINT32,0,0});
-    kc.register_node(SDLK_F,{bbe::NodeType::FNSYM,0,0});
-    kc.register_node(SDLK_V,{bbe::NodeType::GETVAR,0,0});
-    kc.register_node(SDLK_L,{bbe::NodeType::HAVEVAR,0,2});
-    kc.register_node(SDLK_Q,{bbe::NodeType::EXTERN_OR_INTRIN,0,0});
-    kc.register_node({sfe::KeyModifiers::SHIFT,SDLK_Q},{bbe::NodeType::EXTERN_OR_INTRIN,bbe::Function::INTR_EXTERN,0});
-    kc.register_node({sfe::KeyModifiers::SHIFT,SDLK_LEFTBRACKET},{bbe::NodeType::PACK,0,1});
+    kc.register_lan(SDLK_A,{bbe::NodeType::ARG,0,0});
+    kc.register_lan(SDLK_C,{bbe::NodeType::OVERCALL,0,1});
+    kc.register_lan(SDLK_E,{bbe::NodeType::BOOL,0,0});
+    kc.register_lan(SDLK_D,{bbe::NodeType::UINT32,0,0});
+    kc.register_lan(SDLK_S,{bbe::NodeType::SINT32,0,0});
+    kc.register_lan(SDLK_F,{bbe::NodeType::FNSYM,0,0});
+    kc.register_lan(SDLK_V,{bbe::NodeType::GETVAR,0,0});
+    kc.register_lan(SDLK_L,{bbe::NodeType::HAVEVAR,0,2});
+    kc.register_lan(SDLK_Q,{bbe::NodeType::EXTERN_OR_INTRIN,0,0});
+    kc.register_lan({sfe::KeyModifiers::SHIFT,SDLK_Q},{bbe::NodeType::EXTERN_OR_INTRIN,bbe::Function::INTR_EXTERN,0});
+    kc.register_lan({sfe::KeyModifiers::SHIFT,SDLK_LEFTBRACKET},{bbe::NodeType::PACK,0,1});
+    
+    kc.register_dtn(SDLK_E,bbe::T_BOOL);
+    kc.register_dtn(SDLK_D,bbe::T_UINT32);
+    kc.register_dtn(SDLK_S,bbe::T_INT32);
+    kc.register_ctn({sfe::KeyModifiers::SHIFT,SDLK_9},{sfe::MTSCompoundTypeCategory::PACK,1});
+    kc.register_ctn(SDLK_P,{sfe::MTSCompoundTypeCategory::POINTER,1});
     
     proj.names().name_defined_type(proj.entities().types()[bbe::T_VOID],{u8"void"s,sfe::WHITE});
     proj.names().name_defined_type(proj.entities().types()[bbe::T_BOOL],{u8"bool"s,sfe::WHITE});
