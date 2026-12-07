@@ -1,6 +1,17 @@
 #include<sfe/command-palette.hpp>
 #include<cppp/assert.hpp>
 namespace sfe{
+    static char8_t casefold(char8_t c){
+        return static_cast<char8_t>(tolower(static_cast<int>(c)));
+    }
+    static bool has_prefix(cppp::sv s,cppp::sv buf,std::size_t known){
+        buf = buf.substr(0uz,buf.find_first_of(u8'/'));
+        if(buf.size() > s.size()) return false;
+        for(std::size_t i=known;i<buf.size();++i){
+            if(casefold(s[i]) != casefold(buf[i])) return false;
+        }
+        return true;
+    }
     void CommandPalette::append(cppp::sv more){
         std::size_t previous_length = buffer.size();
         buffer.append(more);

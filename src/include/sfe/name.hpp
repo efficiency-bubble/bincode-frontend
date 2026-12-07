@@ -1,7 +1,7 @@
 #pragma once
 #include<cppp/string.hpp> // for entity names
 #include<cppp/vector.hpp>
-#include<cppp/object-view.hpp>
+#include<cppp/span.hpp>
 #include<cppp/bytearray.hpp>
 #include<bbe/gcfwd.hpp>
 #include<bbe/idfwd.hpp>
@@ -51,7 +51,7 @@ namespace sfe{
         std::unordered_map<bbe::TraceableReference<bbe::TypeInfo>,Name,hash_mtk,eq_mtk> dtnames;
         public:
             NameDatabase() = default;
-            NameDatabase(const bbe::TypeDatabase&,cppp::frozen_byte_view&);
+            NameDatabase(const bbe::TypeDatabase&,cppp::frozen_byte_span&);
             void update(const bbe::EntitySweeper& swp){
                 {
                     auto it = dtnames.begin();

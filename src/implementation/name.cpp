@@ -58,13 +58,13 @@ namespace sfe{
         dst.append(static_cast<std::uint8_t>(color.y()*255.0f));
         dst.append(static_cast<std::uint8_t>(color.z()*255.0f));
     }
-    static cppp::fvec3 deserialize_color(cppp::frozen_byte_view& fbv){
+    static cppp::fvec3 deserialize_color(cppp::frozen_byte_span& fbv){
         float r = static_cast<float>(fbv.pop_front())/255.0f;
         float g = static_cast<float>(fbv.pop_front())/255.0f;
         float b = static_cast<float>(fbv.pop_front())/255.0f;
         return {r,g,b};
     }
-    NameDatabase::NameDatabase(const bbe::TypeDatabase& tdb,cppp::frozen_byte_view& v){
+    NameDatabase::NameDatabase(const bbe::TypeDatabase& tdb,cppp::frozen_byte_span& v){
         std::uint64_t nfentries = cppp::muleb128_r<std::uint64_t>(v);
         while(nfentries--){
             bbe::over_id oid = cppp::muleb128_r<bbe::over_id>(v);

@@ -8,12 +8,12 @@ namespace sfe{
     using namespace std::literals;
     class Window;
     class Command{
-        void(*_exec)(Window&,void*);
+        void(*_exec)(Window&,cppp::sv,void*);
         void* payload;
         public:
-            Command(void(*e)(Window&,void*),void* pl=nullptr) : _exec(e), payload(pl){}
-            void exec(Window& ed) const{
-                return _exec(ed,payload);
+            Command(void(*e)(Window&,cppp::sv,void*),void* pl=nullptr) : _exec(e), payload(pl){}
+            void exec(Window& ed,cppp::sv sv) const{
+                return _exec(ed,sv,payload);
             }
     };
     class CommandSet{
@@ -22,9 +22,6 @@ namespace sfe{
             using entry_type = cppp::ordered_strmap<Command>::value_type;
             void add(cppp::str&& n,Command c){
                 cmdv.try_emplace(std::move(n),c);
-            }
-            Command get(cppp::sv k) const{
-                return cmdv.at(k);
             }
             const cppp::ordered_strmap<Command>& commands() const{
                 return cmdv;

@@ -19,69 +19,82 @@
 #include<chrono>
 #include<memory>
 namespace sfe::commands{
-    void open_command_palette(Window& ed,void*){
+    void open_command_palette(Window& ed,cppp::sv,void*){
         ed.open_command_palette();
     }
-    void rename_selection(Window& ed,void*){
+    void rename_selection(Window& ed,cppp::sv to,void*){
         if(ed.code().cursor().selected().type() == VisualNodeType::O){
-            ed.set_textbox(cppp::uvec3{0,0,10},1.0f /* TODO: actually compute layout */,TextboxTargetType::RAW_STRING,&ed.project().names().get_overload_set_name(ed.code().cursor().selected().o().get().index()));
+            cppp::str& dst = ed.project().names().get_overload_set_name(ed.code().cursor().selected().o().get().index()).identifier();
+            if(to.empty()){
+                ed.set_textbox(cppp::uvec3{0,0,10},1.0f /* TODO: actually compute layout */,TextboxTargetType::RAW_STRING,&dst);
+            }else{
+                dst = to;
+            }
         }
     }
-    void re_cname_selection(Window& ed,void*){
+    void re_cname_selection(Window& ed,cppp::sv to,void*){
         if(ed.code().cursor().selected().type() == VisualNodeType::F){
-            ed.set_textbox(cppp::uvec3{0,0,10},1.0f /* TODO: actually compute layout */,TextboxTargetType::RAW_STRING,&ed.code().cursor().selected().f().cname());
+            cppp::str& dst = ed.code().cursor().selected().f().cname();
+            if(to.empty()){
+                ed.set_textbox(cppp::uvec3{0,0,10},1.0f /* TODO: actually compute layout */,TextboxTargetType::RAW_STRING,&dst);
+            }else{
+                dst = to;
+            }
         }
     }
-    void recolor_selection(Window& ed,void*){
+    void recolor_selection(Window& ed,cppp::sv,void*){
         if(ed.code().cursor().selected().type() == VisualNodeType::O){
             ed.remove_textbox();
             ed.color_picker().open(ed.project().names().get_overload_set_name(ed.code().cursor().selected().o().get().index()).color());
         }
     }
-    void save(Window& ed,void*){
+    static cppp::str open_fn{u8"testprog.bc"s};
+    void save(Window& ed,cppp::sv dst,void*){
         cppp::bytes save;
         ed.project().entities().serialize(save);
+        if(!dst.empty()) open_fn = dst;
         {
-            cppp::BinaryFile bf{u8"testprog.bc"s,std::ios_base::out|std::ios_base::trunc|std::ios_base::binary};
+            cppp::BinaryFile bf{open_fn,std::ios_base::out|std::ios_base::trunc|std::ios_base::binary};
             bf.write(save);
             save.clear();
         }
         {
             ed.project().names().serialize(save);
-            cppp::BinaryFile nf{u8"testprog.bc.nt"s,std::ios_base::out|std::ios_base::trunc|std::ios_base::binary};
+            cppp::BinaryFile nf{open_fn+u8".nt"sv,std::ios_base::out|std::ios_base::trunc|std::ios_base::binary};
             nf.write(save);
         }
         ed.toast().reset(cppp::format<u8"Saved {} bytes"_ts>(save.size()),1s);
     }
-    void load(Window& ed,void*){
+    void load(Window& ed,cppp::sv dst,void*){
         ed.color_picker().close();
         ed.remove_textbox();
         cppp::bytes save;
+        if(!dst.empty() && std::filesystem::exists(dst) && std::filesystem::exists(dst+u8".nt"s)) open_fn = dst;
         {
-            cppp::read_file(save,u8"testprog.bc"s);
-            cppp::frozen_byte_view scanner{save};
+            cppp::read_file(save,open_fn);
+            cppp::frozen_byte_span scanner{save};
             ed.project().entities() = {scanner};
             save.clear();
         }
         {
-            cppp::read_file(save,u8"testprog.bc.nt"s);
-            cppp::frozen_byte_view scanner{save};
+            cppp::read_file(save,open_fn+u8".nt"sv);
+            cppp::frozen_byte_span scanner{save};
             ed.project().names() = {ed.project().entities().types(),scanner};
         }
         ed.code().root().repopulate();
         ed.code().cursor().home();
     }
-    void reset_cursor(Window& ed,void*){
+    void reset_cursor(Window& ed,cppp::sv,void*){
         ed.code().cursor().home();
     }
-    void inline_transform_initialize(bbe::ASTNode& dst,const bbe::ASTNode& src){
+    static void inline_transform_initialize(bbe::ASTNode& dst,const bbe::ASTNode& src){
         if(src.type() == bbe::NodeType::ARG){
             dst.initialize(bbe::NodeType::GETVAR,0);
         }else{
             dst.transform_initialize(src,inline_transform_initialize);
         }
     }
-    void inline_function(Window& ed,void*){
+    void inline_function(Window& ed,cppp::sv,void*){
         if(MutableVisualNodeReference sel = ed.code().cursor().selected();sel.type() == VisualNodeType::A && sel.a().get().type() == bbe::NodeType::CALL && sel.a().get().children()[0_u32].type() == bbe::NodeType::FNSYM){
             const bbe::Function& inlf = ed.project().entities().functions()[sel.a().get().children()[0_u32].getp32()];
             if(!inlf.is_intrin()){
@@ -92,7 +105,7 @@ namespace sfe::commands{
             }
         }
     }
-    void quit(Window&,void*){
+    void quit(Window&,cppp::sv,void*){
         SDL_Event ev{.quit={
             .type=SDL_EVENT_QUIT,
             .reserved=0,
@@ -100,7 +113,7 @@ namespace sfe::commands{
         }};
         SDL_PushEvent(&ev);
     }
-    void debug_selection(Window& ed,void*){
+    void debug_selection(Window& ed,cppp::sv,void*){
         if(ed.code().cursor().selected().type() == VisualNodeType::A){
             cppp::print<u8"{:p} = {}"_ts>(static_cast<const void*>(&ed.code().cursor().selected().a()),std::to_underlying(ed.code().cursor().selected().a().get().type()));
         }
@@ -117,7 +130,7 @@ namespace sfe::commands{
             return std::chrono::duration_cast<µs>(dur);
         }
     }
-    void interpret(Window& ed,void* edb){
+    void interpret(Window& ed,cppp::sv,void* edb){
         if(!static_cast<bbe::ErrorDatabase*>(edb)->empty()) return;
         try{
             cppp::str rbuf;
@@ -154,7 +167,7 @@ namespace sfe::commands{
             ed.toast().reset(cppp::tou8(std::string_view(e.what())),3s);
         }
     }
-    void compile_and_run(Window& ed,void* edb){
+    void compile_and_run(Window& ed,cppp::sv,void* edb){
         if(!static_cast<bbe::ErrorDatabase*>(edb)->empty()) return;
         try{
             cppp::str rbuf;
@@ -184,8 +197,7 @@ namespace sfe::commands{
             ed.toast().reset(cppp::tou8(std::string_view(e.what())),3s);
         }
     }
-    void adjc(Window& ed,void* dir){
-        bool up = (dir != nullptr);
+    static void adjc(Window& ed,bool up){
         for(const auto& elt : ed.code().cursor().path_elements() | std::views::reverse){
             if(elt.p.type() != VisualNodeType::A) break;
             if(elt.p.a().get().type() == bbe::NodeType::COMMA){
@@ -200,7 +212,13 @@ namespace sfe::commands{
             }
         }
     }
-    void gc(Window& ed,void*
+    void adjcup(Window& ed,cppp::sv,void*){
+        adjc(ed,true);
+    }
+    void adjcdown(Window& ed,cppp::sv,void*){
+        adjc(ed,false);
+    }
+    void gc(Window& ed,cppp::sv,void*
     #ifdef SFE_ENABLE_ACHIEVEMENTS
         adb
     #endif

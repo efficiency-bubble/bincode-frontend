@@ -282,23 +282,23 @@ int main(){
     
     if(!SDL_GL_SetSwapInterval(-1)) SDL_GL_SetSwapInterval(1);
     
-    ed.add_command(u8"open command palette"s,SDLK_F1,sfe::commands::open_command_palette);
+    ed.add_command(SDLK_F1,sfe::commands::open_command_palette);
     ed.add_command(u8"rename selection"s,SDLK_F2,sfe::commands::rename_selection);
     ed.add_command(u8"change function cname"s,{sfe::KeyModifiers::CTRL,SDLK_F2},sfe::commands::re_cname_selection);
     ed.add_command(u8"recolor"s,SDLK_F3,sfe::commands::recolor_selection);
     ed.add_command(u8"save"s,{sfe::KeyModifiers::CTRL,SDLK_S},sfe::commands::save);
-    ed.add_command(u8"load"s,{sfe::KeyModifiers::CTRL,SDLK_O},sfe::commands::load);
-    ed.add_command({sfe::KeyModifiers::CTRL,SDLK_UP},{sfe::commands::adjc,&ed});
-    ed.add_command({sfe::KeyModifiers::CTRL,SDLK_DOWN},{sfe::commands::adjc,nullptr});
+    ed.add_command(u8"reload"s,{sfe::KeyModifiers::CTRL,SDLK_O},sfe::commands::load);
+    ed.add_command({sfe::KeyModifiers::CTRL,SDLK_UP},sfe::commands::adjcup);
+    ed.add_command({sfe::KeyModifiers::CTRL,SDLK_DOWN},sfe::commands::adjcdown);
     ed.add_command(u8"reset cursor"s,SDLK_F8,sfe::commands::reset_cursor);
     ed.add_command(u8"inline function"s,sfe::commands::inline_function);
-    ed.add_command(u8"garbage collect type database"s,{sfe::commands::gc,
+    ed.add_command(u8"garbage collect type database"s,    
     #ifdef SFE_ENABLE_ACHIEVEMENTS
-        &adb
+        {sfe::commands::gc,&adb}
     #else
-        nullptr
+        sfe::commands::gc
     #endif
-    });
+    );
     ed.add_command(u8"exit"s,sfe::commands::quit);
     ed.add_command(u8"debug selection"s,SDLK_F7,sfe::commands::debug_selection);
     ed.add_command(u8"compile code for x86"s,SDLK_F6,{sfe::commands::compile_and_run,&edb});

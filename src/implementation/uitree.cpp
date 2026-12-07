@@ -176,8 +176,38 @@ namespace sfe{
                         case 10:
                             gc.draw_wrapped_text_at_cursor(u8"(intrin addu32)"s,pos,right,left,1.0f,WHITE);
                             break;
+                        case 11:
+                            gc.draw_wrapped_text_at_cursor(u8"(intrin adds32)"s,pos,right,left,1.0f,WHITE);
+                            break;
+                        case 12:
+                            gc.draw_wrapped_text_at_cursor(u8"(intrin addu64)"s,pos,right,left,1.0f,WHITE);
+                            break;
+                        case 13:
+                            gc.draw_wrapped_text_at_cursor(u8"(intrin adds64)"s,pos,right,left,1.0f,WHITE);
+                            break;
+                        case 14:
+                            gc.draw_wrapped_text_at_cursor(u8"(intrin paddu64)"s,pos,right,left,1.0f,WHITE);
+                            break;
+                        case 15:
+                            gc.draw_wrapped_text_at_cursor(u8"(intrin padds64)"s,pos,right,left,1.0f,WHITE);
+                            break;
                         case 20:
                             gc.draw_wrapped_text_at_cursor(u8"(intrin subu32)"s,pos,right,left,1.0f,WHITE);
+                            break;
+                        case 21:
+                            gc.draw_wrapped_text_at_cursor(u8"(intrin subs32)"s,pos,right,left,1.0f,WHITE);
+                            break;
+                        case 22:
+                            gc.draw_wrapped_text_at_cursor(u8"(intrin subu64)"s,pos,right,left,1.0f,WHITE);
+                            break;
+                        case 23:
+                            gc.draw_wrapped_text_at_cursor(u8"(intrin subs64)"s,pos,right,left,1.0f,WHITE);
+                            break;
+                        case 24:
+                            gc.draw_wrapped_text_at_cursor(u8"(intrin psubu64)"s,pos,right,left,1.0f,WHITE);
+                            break;
+                        case 25:
+                            gc.draw_wrapped_text_at_cursor(u8"(intrin psubs64)"s,pos,right,left,1.0f,WHITE);
                             break;
                         case 30:
                             gc.draw_wrapped_text_at_cursor(u8"(intrin mulu32)"s,pos,right,left,1.0f,WHITE);

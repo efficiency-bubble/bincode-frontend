@@ -14,16 +14,6 @@ namespace sfe{
                 candidates.emplace_back(&el);
             }
         }
-        static char8_t casefold(char8_t c){
-            return static_cast<char8_t>(tolower(static_cast<int>(c)));
-        }
-        static bool has_prefix(cppp::sv s,cppp::sv prefix,std::size_t known){
-            if(prefix.size() > s.size()) return false;
-            for(std::size_t i=known;i<prefix.size();++i){
-                if(casefold(s[i]) != casefold(prefix[i])) return false;
-            }
-            return true;
-        }
         public:
             CommandPalette(const CommandSet& c) : commands(&c), selection(0uz){
                 populate();
@@ -35,9 +25,10 @@ namespace sfe{
                 candidates.clear();
                 populate();
             }
-            const Command* selected() const{
-                if(candidates.empty()) return nullptr;
-                return &candidates[selection]->second;
+            void execute_selected(Window& w) const{
+                if(candidates.empty()) return;
+                std::size_t pos = buffer.find_first_of('/');
+                candidates[selection]->second.exec(w,pos==buffer.npos?u8""sv:buffer.subview(pos+1uz));
             }
             void next(){
                 if(!candidates.empty() && (++selection) == candidates.size()){

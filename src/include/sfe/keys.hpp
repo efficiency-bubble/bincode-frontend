@@ -87,7 +87,7 @@ namespace sfe{
             }
             bool handle(Window& e,Keypress k) const{
                 if(auto it=cmd.find(k);it!=cmd.end()){
-                    it->second.exec(e);
+                    it->second.exec(e,u8""sv);
                     return true;
                 }
                 return false;

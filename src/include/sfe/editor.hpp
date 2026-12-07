@@ -142,6 +142,13 @@ namespace sfe{
         Toast _toast;
         Textbox textbox;
         cppp::str preedit;
+        void _close_command_palette(){
+            CPPP_ASSERT(is_command_palette_open());
+            remove_textbox();
+        }
+        void _reset_command_palette(){
+            cp.reset();
+        }
         public:
             Window(Project& pr,cppp::uvec2 sd,sgl::CachedFont&& f,float scale) : pr(&pr), w(u8"edBCC (SGL)"s,sd.x(),sd.y(),SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY), ce(pr.entities()), gc(cppp::fvec2(sd)/w.display_scale(),std::move(f),scale), cp(cs){}
             void set_textbox(cppp::uvec3 area,float size,TextboxTargetType tt,void* target){
@@ -190,9 +197,8 @@ namespace sfe{
                 set_textbox(get_overlay_top_edge(),COMMAND_PALETTE_FONT_SCALE,TextboxTargetType::COMMAND_PALETTE,&cp);
             }
             void close_command_palette(){
-                CPPP_ASSERT(is_command_palette_open());
-                remove_textbox();
-                cp.reset();
+                _close_command_palette();
+                _reset_command_palette();
             }
             void preedit_set(std::uint32_t begin,std::uint32_t span,const char* data){
                 CPPP_ASSERT(!begin);
@@ -253,14 +259,11 @@ namespace sfe{
                                 break;
                         }
                         if(is_command_palette_open()) switch(kp.key()){
-                            case SDLK_RETURN: {
-                                auto cmd = cp.selected();
-                                close_command_palette();
-                                if(cmd){
-                                    cmd->exec(*this);
-                                }
+                            case SDLK_RETURN:
+                                _close_command_palette();
+                                cp.execute_selected(*this);
+                                _reset_command_palette();
                                 return;
-                            }
                             case SDLK_DOWN:
                                 cp.next();
                                 return;

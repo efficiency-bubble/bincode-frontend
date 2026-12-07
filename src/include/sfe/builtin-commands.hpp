@@ -1,18 +1,19 @@
 #pragma once
 #include"editor.hpp"
 namespace sfe::commands{
-    void open_command_palette(Window&,void*);
-    void rename_selection(Window&,void*);
-    void re_cname_selection(Window&,void*);
-    void recolor_selection(Window&,void*);
-    void save(Window&,void*);
-    void load(Window&,void*);
-    void adjc(Window&,void*);
-    void gc(Window&,void*);
-    void reset_cursor(Window&,void*);
-    void inline_function(Window&,void*);
-    void quit(Window&,void*);
-    void debug_selection(Window&,void*);
-    void interpret(Window&,void*);
-    void compile_and_run(Window&,void*);
+    void open_command_palette(Window&,cppp::sv,void*);
+    void rename_selection(Window&,cppp::sv,void*);
+    void re_cname_selection(Window&,cppp::sv,void*);
+    void recolor_selection(Window&,cppp::sv,void*);
+    void save(Window&,cppp::sv,void*);
+    void load(Window&,cppp::sv,void*);
+    void adjcup(Window&,cppp::sv,void*);
+    void adjcdown(Window&,cppp::sv,void*);
+    void gc(Window&,cppp::sv,void*);
+    void reset_cursor(Window&,cppp::sv,void*);
+    void inline_function(Window&,cppp::sv,void*);
+    void quit(Window&,cppp::sv,void*);
+    void debug_selection(Window&,cppp::sv,void*);
+    void interpret(Window&,cppp::sv,void*);
+    void compile_and_run(Window&,cppp::sv,void*);
 }
