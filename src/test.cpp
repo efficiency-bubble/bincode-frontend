@@ -46,7 +46,7 @@ bool handle_numeric(sfe::ASTVisualNode& sel,SDL_Keycode key,sfe::Toast& toast){
                 sel.setp32(static_cast<std::uint32_t>(new_num));
             }else{
                 using namespace std::chrono_literals;
-                toast.reset(u8"Overflow!"s,810ms);
+                toast.reset(u8"Overflow!"s);
             }
             return true;
         }
@@ -179,11 +179,11 @@ bool keydown(sfe::Toast& toast,sfe::Project& proj,sfe::CodeEntry& ed,const sfe::
                                     t.dtset(dt);
                                 }else{
                                     using namespace std::chrono_literals;
-                                    toast.reset(u8"Not a dtype!"s,810ms);
+                                    toast.reset(u8"Not a dtype!"s);
                                 }
                             }else{
                                 using namespace std::chrono_literals;
-                                toast.reset(u8"Overflow!"s,810ms);
+                                toast.reset(u8"Overflow!"s);
                             }
                             return true;
                         }
@@ -287,7 +287,7 @@ int main(){
     ed.add_command(u8"change function cname"s,{sfe::KeyModifiers::CTRL,SDLK_F2},sfe::commands::re_cname_selection);
     ed.add_command(u8"recolor"s,SDLK_F3,sfe::commands::recolor_selection);
     ed.add_command(u8"save"s,{sfe::KeyModifiers::CTRL,SDLK_S},sfe::commands::save);
-    ed.add_command(u8"reload"s,{sfe::KeyModifiers::CTRL,SDLK_O},sfe::commands::load);
+    ed.add_command(u8"open"s,{sfe::KeyModifiers::CTRL,SDLK_O},sfe::commands::load);
     ed.add_command({sfe::KeyModifiers::CTRL,SDLK_UP},sfe::commands::adjcup);
     ed.add_command({sfe::KeyModifiers::CTRL,SDLK_DOWN},sfe::commands::adjcdown);
     ed.add_command(u8"reset cursor"s,SDLK_F8,sfe::commands::reset_cursor);

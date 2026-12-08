@@ -69,7 +69,14 @@ namespace sfe::commands{
         ed.color_picker().close();
         ed.remove_textbox();
         cppp::bytes save;
-        if(!dst.empty() && std::filesystem::exists(dst) && std::filesystem::exists(dst+u8".nt"s)) open_fn = dst;
+        if(!dst.empty()){
+            if(std::filesystem::exists(dst) && std::filesystem::exists(dst+u8".nt"s)){
+                open_fn = dst;
+            }else{
+                ed.toast().reset(u8"File does not exist!"s);
+                return;
+            }
+        }
         {
             cppp::read_file(save,open_fn);
             cppp::frozen_byte_span scanner{save};
