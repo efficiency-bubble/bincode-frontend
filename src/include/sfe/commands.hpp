@@ -20,6 +20,7 @@ namespace sfe{
         cppp::ordered_strmap<Command> cmdv;
         public:
             using entry_type = cppp::ordered_strmap<Command>::value_type;
+            using iterator_type = cppp::ordered_strmap<Command>::const_iterator;
             void add(cppp::str&& n,Command c){
                 cmdv.try_emplace(std::move(n),c);
             }

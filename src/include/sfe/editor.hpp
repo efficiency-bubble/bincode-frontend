@@ -147,7 +147,7 @@ namespace sfe{
             remove_textbox();
         }
         void _reset_command_palette(){
-            cp.reset();
+            cp.close();
         }
         public:
             Window(Project& pr,cppp::uvec2 sd,sgl::CachedFont&& f,float scale) : pr(&pr), w(u8"edBCC (SGL)"s,sd.x(),sd.y(),SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY), ce(pr.entities()), gc(cppp::fvec2(sd)/w.display_scale(),std::move(f),scale), cp(cs){}
@@ -193,7 +193,7 @@ namespace sfe{
                 return ce;
             }
             void open_command_palette(){
-                cp.reset();
+                cp.open();
                 set_textbox(get_overlay_top_edge(),COMMAND_PALETTE_FONT_SCALE,TextboxTargetType::COMMAND_PALETTE,&cp);
             }
             void close_command_palette(){
@@ -235,9 +235,6 @@ namespace sfe{
             void add_command(cppp::str&& name,Keypress hotkey,Command c){
                 add_command(std::move(name),c);
                 add_command(hotkey,c);
-            }
-            void refresh_command_list(){
-                cp.reset();
             }
             void textinput(cppp::sv s){
                 if(textbox){
