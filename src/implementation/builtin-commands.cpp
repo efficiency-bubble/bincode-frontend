@@ -26,7 +26,7 @@ namespace sfe::commands{
         if(ed.code().cursor().selected().type() == VisualNodeType::O){
             cppp::str& dst = ed.project().names().get_overload_set_name(ed.code().cursor().selected().o().get().index()).identifier();
             if(to.empty()){
-                ed.set_textbox(cppp::uvec3{0,0,10},1.0f /* TODO: actually compute layout */,TextboxTargetType::RAW_STRING,&dst);
+                ed.set_textbox(cppp::uvec3{0,0,10},1.0f /* TODO: actually compute layout */,{TextboxTargetType::RAW_STRING,&dst});
             }else{
                 dst = to;
             }
@@ -36,7 +36,7 @@ namespace sfe::commands{
         if(ed.code().cursor().selected().type() == VisualNodeType::F){
             cppp::str& dst = ed.code().cursor().selected().f().cname();
             if(to.empty()){
-                ed.set_textbox(cppp::uvec3{0,0,10},1.0f /* TODO: actually compute layout */,TextboxTargetType::RAW_STRING,&dst);
+                ed.set_textbox(cppp::uvec3{0,0,10},1.0f /* TODO: actually compute layout */,{TextboxTargetType::RAW_STRING,&dst});
             }else{
                 dst = to;
             }
@@ -103,7 +103,7 @@ namespace sfe::commands{
     }
     void inline_function(Window& ed,cppp::sv,void*){
         if(MutableVisualNodeReference sel = ed.code().cursor().selected();sel.type() == VisualNodeType::A && sel.a().get().type() == bbe::NodeType::CALL && sel.a().get().children()[0_u32].type() == bbe::NodeType::FNSYM){
-            const bbe::Function& inlf = ed.project().entities().functions()[sel.a().get().children()[0_u32].getp32()];
+            const bbe::Function& inlf = ed.project().entities().functions()[sel.a().get().children()[0_u32].p32()];
             if(!inlf.is_intrin()){
                 ASTVisualNode::NodeHandle anh{sel.a().modify()};
                 bbe::ASTNode old = std::exchange(*anh,{bbe::NodeType::HAVEVAR,0,2,bbe::uninitialize});
@@ -209,11 +209,11 @@ namespace sfe::commands{
             if(elt.p.type() != VisualNodeType::A) break;
             if(elt.p.a().get().type() == bbe::NodeType::COMMA){
                 if(up){
-                    elt.p.a().setp32(std::saturating_sub(elt.p.a().get().getp32(),1_u32));
+                    elt.p.a().p32() = std::saturating_sub(elt.p.a().p32(),1_u32);
                 }else{
-                    std::uint32_t newind = elt.p.a().get().getp32() + 1;
+                    std::uint32_t newind = elt.p.a().p32() + 1;
                     if(newind < elt.p.a().get().children().size()){
-                        elt.p.a().setp32(newind);
+                        elt.p.a().p32() = newind;
                     }
                 }
             }

@@ -5,6 +5,7 @@
 #include<cstdint>
 #include<vector>
 namespace sfe{
+    bool matches_after(cppp::sv name,cppp::sv query,std::size_t pos);
     template<typename State>
     class Palette{
         friend class Textbox;
@@ -44,8 +45,10 @@ namespace sfe{
                 buffer.clear();
                 candidates.clear();
             }
-            void open(){
+            template<typename ...A>
+            void open(A&& ...a){
                 CPPP_ASSERT(candidates.empty());
+                _state.open(std::forward<A>(a)...);
                 candidates.assign_range(_state);
                 selection = 0uz;
             }

@@ -1,7 +1,6 @@
 #pragma once
 #include"commands.hpp"
 #include"palette.hpp"
-#include<numeric>
 #include<ranges>
 namespace sfe{
     class CommandPaletteState : public std::ranges::view_interface<CommandPaletteState>{
@@ -48,7 +47,11 @@ namespace sfe{
             static cppp::sv name(entry_type ent){
                 return ent.p->first;
             }
-            bool matches(entry_type ent,const cppp::str& buf,std::size_t pos) const;
+            bool matches(entry_type ent,const cppp::str& buf,std::size_t pos) const{
+                cppp::sv main = buf.subview(0uz,buf.find_first_of(u8'/'));
+                return matches_after(name(ent),main,pos);
+            }
+            static void open(){}
             static bool equals(entry_type lhs,entry_type rhs){
                 return lhs.p == rhs.p;
             }

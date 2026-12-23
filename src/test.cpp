@@ -12,13 +12,13 @@
 #include<cstring>
 using namespace std::literals;
 using namespace cppp::literals;
-sgl::FreeType ftlib;
-sgl::CachedFont code_font(){
+static sgl::FreeType ftlib;
+static sgl::CachedFont code_font(){
     sgl::CachedFont gc{ftlib.load_font_from_fc(u8"Consolas"s),sgl::SdfMode::DIRECT};
     gc.font().init_width_pt(15_u32<<6uz,191_u32,191_u32);
     return gc;
 }
-cppp::fvec3 new_chroma(){
+static cppp::fvec3 new_chroma(){
     constexpr static std::array chromas{
         cppp::fvec3{0.11764705882352941f,0.6470588235294118f,0.8980392156862745f},
         cppp::fvec3{0.5137254901960784f,0.9019607843137255f,0.11764705882352941f},
@@ -31,19 +31,19 @@ cppp::fvec3 new_chroma(){
     if(i == chromas.size()) i = 0uz;
     return ret;
 }
-bool handle_numeric(sfe::ASTVisualNode& sel,SDL_Keycode key,sfe::Toast& toast){
+static bool handle_numeric(sfe::ASTVisualNode& sel,SDL_Keycode key,sfe::Toast& toast){
     switch(key){
         case SDLK_BACKSPACE:
-            if(sel.get().getp32()){
-                sel.setp32(sel.get().getp32() / 10);
+            if(sel.p32()){
+                sel.p32() /= 10;
                 return true;
             }
             break;
         case SDLK_0: case SDLK_1: case SDLK_2: case SDLK_3: case SDLK_4:
         case SDLK_5: case SDLK_6: case SDLK_7: case SDLK_8: case SDLK_9: {
-            std::uint64_t new_num = static_cast<std::uint64_t>(sel.get().getp32())*10+static_cast<std::uint64_t>(key-SDLK_0);
+            std::uint64_t new_num = static_cast<std::uint64_t>(sel.p32())*10+static_cast<std::uint64_t>(key-SDLK_0);
             if(std::in_range<std::uint32_t>(new_num)){
-                sel.setp32(static_cast<std::uint32_t>(new_num));
+                sel.p32() = static_cast<std::uint32_t>(new_num);
             }else{
                 using namespace std::chrono_literals;
                 toast.reset(u8"Overflow!"s);
@@ -53,7 +53,14 @@ bool handle_numeric(sfe::ASTVisualNode& sel,SDL_Keycode key,sfe::Toast& toast){
     }
     return false;
 }
-bool keydown(sfe::Toast& toast,sfe::Project& proj,sfe::CodeEntry& ed,const sfe::NodeKeyConfig& kc,sfe::Keypress ke){
+static bbe::Function& new_fn(bbe::ProjectEntitiesPool& pep){
+    const bbe::TypeInfo& b_uint32{pep.types()[bbe::T_UINT32]};
+    bbe::Function& fn = pep.functions().emplace(bbe::FunctionSignature{b_uint32,{b_uint32}});
+    fn.cname() = cppp::format<u8"fn{}"_ts>(fn.index());
+    return fn;
+}
+static bool keydown(sfe::Toast& toast,sfe::Project& proj,sfe::Window& w,const sfe::NodeKeyConfig& kc,sfe::Keypress ke){
+    sfe::CodeEntry& ed = w.code();
     if(kc.handle(ed,ke)) return true;
     if(!ke.modless()) return false;
     sfe::MutableVisualNodeReference sel = ed.cursor().selected();
@@ -70,9 +77,14 @@ bool keydown(sfe::Toast& toast,sfe::Project& proj,sfe::CodeEntry& ed,const sfe::
             }
             switch(sel.a().get().type()){
                 using enum bbe::NodeType;
+                case NTYPE:
+                    if(ke.key() == SDLK_C){
+                        w.start_autocomplete(sel.a());
+                    }
+                    break;
                 case BOOL:
                     if(ke.key() == SDLK_RETURN){
-                        sel.a().setp32(1_u32-sel.a().get().getp32());
+                        sel.a().p32() = 1_u32-sel.a().p32();
                         return true;
                     }
                     break;
@@ -123,10 +135,7 @@ bool keydown(sfe::Toast& toast,sfe::Project& proj,sfe::CodeEntry& ed,const sfe::
                     ed.cursor().selected().p().eraseo(o.get());
                     break;
                 case SDLK_RETURN: {
-                    const bbe::TypeInfo& b_uint32{proj.entities().types()[bbe::T_UINT32]};
-                    bbe::Function& fn = proj.entities().functions().emplace(bbe::FunctionSignature{b_uint32,{b_uint32}});
-                    fn.cname() = cppp::format<u8"fn{}"_ts>(fn.index());
-                    o.addf(fn);
+                    o.addf(new_fn(proj.entities()));
                     break;
                 }
             }
@@ -136,6 +145,7 @@ bool keydown(sfe::Toast& toast,sfe::Project& proj,sfe::CodeEntry& ed,const sfe::
             switch(ke.key()){
                 case SDLK_RETURN: {
                     bbe::OverloadSet& os = proj.entities().overloads().emplace();
+                    os.add(new_fn(proj.entities()));
                     proj.names().name_overload_set(os.index(),{u8"_unnamed"s,new_chroma()});
                     ed.root().addo(os);
                     break;
@@ -231,7 +241,6 @@ int main(){
     kc.register_can({sfe::KeyModifiers::SHIFT,SDLK_SLASH},{bbe::NodeType::FORK,0,3});
     
     kc.register_lan(SDLK_A,{bbe::NodeType::ARG,0,0});
-    kc.register_lan(SDLK_C,{bbe::NodeType::OVERCALL,0,1});
     kc.register_lan(SDLK_E,{bbe::NodeType::BOOL,0,0});
     kc.register_lan(SDLK_D,{bbe::NodeType::UINT32,0,0});
     kc.register_lan(SDLK_S,{bbe::NodeType::SINT32,0,0});
@@ -330,7 +339,7 @@ int main(){
                 }
                 case SDL_EVENT_KEY_DOWN: {
                     sfe::Keypress kp{e.key};
-                    if(ed.is_textbox_open() || ed.color_picker().is_open() || !keydown(ed.toast(),proj,ed.code(),kc,kp)){
+                    if(ed.is_textbox_open() || ed.color_picker().is_open() || !keydown(ed.toast(),proj,ed,kc,kp)){
                         ed.keydown(kp);
                     }
                     edb.clear();
@@ -367,7 +376,7 @@ int main(){
             ed.color_picker().set_hsv(hsv);
         }
         glClear(GL_COLOR_BUFFER_BIT);
-        ed.render_code(edb,proj.names(),y_scroll,keys[SDL_SCANCODE_LALT]);
+        ed.render_code(edb,proj,y_scroll,keys[SDL_SCANCODE_LALT]);
         if(ed.toast().alive()){
             ed.graphics_context().draw_text(ed.toast().message(),{10.0f,10.0f+ed.graphics_context().ascender()*0.6f},0.6f,{1.0f,0.0f,0.0f});
         }

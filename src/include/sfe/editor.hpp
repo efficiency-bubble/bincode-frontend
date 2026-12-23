@@ -1,6 +1,7 @@
 #pragma once
 #include<bbe/project_entity_pool.hpp>
 #include<SDL3/SDL_events.h>
+#include<cppp/variant.hpp>
 #include<cppp/string.hpp> // textbox buffer
 #include<sgl/window.hpp>
 #include<bbe/error.hpp>
@@ -10,6 +11,7 @@
 #include"uitree.hpp"
 #include"toast.hpp"
 #include"command-palette.hpp"
+#include"autocomplete.hpp"
 #include"color-picker.hpp"
 #include"keys.hpp"
 #include"project.hpp"
@@ -28,8 +30,8 @@ namespace sfe{
             ProjectVisualNode& root(){
                 return _cursor.root();
             }
-            void render_full(const GraphicsContext& gc,const bbe::ErrorDatabase& errors,const NameDatabase& names,cppp::fvec2& pos,bool altmode) const{
-                root().draw(gc,errors,names,_cursor,pos,altmode);
+            void render_full(const GraphicsContext& gc,const bbe::ErrorDatabase& errors,const Project& proj,cppp::fvec2& pos,bool altmode) const{
+                root().draw(gc,errors,proj,_cursor,pos,altmode);
             }
             const UICursor& cursor() const{
                 return _cursor;
@@ -40,39 +42,44 @@ namespace sfe{
             void keydown(Keypress);
     };
     enum class TextboxTargetType{
-        COMMAND_PALETTE, RAW_STRING
+        COMMAND_PALETTE SFE_ANNOT(CommandPalette),
+        AUTOCOMPLETE SFE_ANNOT(FunctionAutocompletePalette),
+        RAW_STRING SFE_ANNOT(cppp::str)
     };
+    using TextboxTarget = cppp::pointer_variant<TextboxTargetType,cppp::ConstnessMode::PROPAGATE>;
     class Textbox{
         const cppp::str* buffer;
         cppp::uvec3 area;
         float font_size;
         float x_end_buf;
-        TextboxTargetType tt;
-        void* target;
+        TextboxTarget target;
         void update_buffer_ref(){
-            switch(tt){
+            switch(target.tag()){
                 case TextboxTargetType::COMMAND_PALETTE:
                     buffer = &ctarget().buffer;
-                    break;
+                    return;
+                case TextboxTargetType::AUTOCOMPLETE:
+                    buffer = &atarget().buffer;
+                    return;
                 case TextboxTargetType::RAW_STRING:
                     buffer = &ntarget();
-                    break;
+                    return;
             }
+            cppp::unreachable();
         }
         public:
-            Textbox() : target(nullptr){}
-            void set(cppp::uvec3 a,float s,TextboxTargetType t,void* tgt){
+            Textbox(){}
+            void set(cppp::uvec3 a,float s,TextboxTarget t){
                 area = a;
                 font_size = s;
-                tt = t;
-                target = tgt;
+                target = t;
                 update_buffer_ref();
             }
             void reset(){
-                target = nullptr;
+                target.reset();
             }
             explicit operator bool() const{
-                return target;
+                return static_cast<bool>(target);
             }
             cppp::uvec2 position() const{
                 return {area.x(),area.y()};
@@ -81,9 +88,12 @@ namespace sfe{
                 return *buffer;
             }
             void append(cppp::sv more){
-                switch(tt){
+                switch(target.tag()){
                     case TextboxTargetType::COMMAND_PALETTE:
                         ctarget().append(more);
+                        break;
+                    case TextboxTargetType::AUTOCOMPLETE:
+                        atarget().append(more);
                         break;
                     case TextboxTargetType::RAW_STRING:
                         ntarget().append(more);
@@ -92,9 +102,12 @@ namespace sfe{
             }
             void backspace(){
                 if(buffer->empty()) return;
-                switch(tt){
+                switch(target.tag()){
                     case TextboxTargetType::COMMAND_PALETTE:
                         ctarget().backspace();
+                        break;
+                    case TextboxTargetType::AUTOCOMPLETE:
+                        atarget().backspace();
                         break;
                     case TextboxTargetType::RAW_STRING:
                         ntarget().pop_back();
@@ -105,19 +118,25 @@ namespace sfe{
                 return font_size;
             }
             TextboxTargetType target_type() const{
-                return tt;
+                return target.tag();
             }
             const CommandPalette& ctarget() const{
-                return *static_cast<const CommandPalette*>(target);
+                return target.get<TextboxTargetType::COMMAND_PALETTE>();
             }
             CommandPalette& ctarget(){
-                return *static_cast<CommandPalette*>(target);
+                return target.get<TextboxTargetType::COMMAND_PALETTE>();
             }
             const cppp::str& ntarget() const{
-                return *static_cast<const cppp::str*>(target);
+                return target.get<TextboxTargetType::RAW_STRING>();
             }
             cppp::str& ntarget(){
-                return *static_cast<cppp::str*>(target);
+                return target.get<TextboxTargetType::RAW_STRING>();
+            }
+            const FunctionAutocompletePalette& atarget() const{
+                return target.get<TextboxTargetType::AUTOCOMPLETE>();
+            }
+            FunctionAutocompletePalette& atarget(){
+                return target.get<TextboxTargetType::AUTOCOMPLETE>();
             }
             void update(sgl::Window& win,const GraphicsContext& gc) const{
                 SDL_Rect rect{
@@ -139,23 +158,35 @@ namespace sfe{
         HotkeyRecords hr;
         ColorPicker pk;
         CommandPalette cp;
+        FunctionAutocompletePalette facp;
         Toast _toast;
         Textbox textbox;
         cppp::str preedit;
-        void _close_command_palette(){
-            CPPP_ASSERT(is_command_palette_open());
-            remove_textbox();
-        }
-        void _reset_command_palette(){
-            cp.close();
+        template<typename Pal>
+        void handle_key(Pal& pal,SDL_Keycode key){
+            switch(key){
+                case SDLK_RETURN:
+                    pal.execute_selected(*this);
+                    [[fallthrough]];
+                case SDLK_ESCAPE:
+                    pal.close();
+                    remove_textbox();
+                    return;
+                case SDLK_DOWN:
+                    pal.next();
+                    return;
+                case SDLK_UP:
+                    pal.prev();
+                    return;
+            }
         }
         public:
-            Window(Project& pr,cppp::uvec2 sd,sgl::CachedFont&& f,float scale) : pr(&pr), w(u8"edBCC (SGL)"s,sd.x(),sd.y(),SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY), ce(pr.entities()), gc(cppp::fvec2(sd)/w.display_scale(),std::move(f),scale), cp(cs){}
-            void set_textbox(cppp::uvec3 area,float size,TextboxTargetType tt,void* target){
+            Window(Project& pr,cppp::uvec2 sd,sgl::CachedFont&& f,float scale) : pr(&pr), w(u8"edBCC (SGL)"s,sd.x(),sd.y(),SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY), ce(pr.entities()), gc(cppp::fvec2(sd)/w.display_scale(),std::move(f),scale), cp(cs), facp(pr){}
+            void set_textbox(cppp::uvec3 area,float size,TextboxTarget target){
                 if(!textbox){
                     SDL_StartTextInput(w.native_handle());
                 }
-                textbox.set(area,size,tt,target);
+                textbox.set(area,size,target);
                 textbox.update(w,gc);
             }
             void remove_textbox(){
@@ -194,11 +225,11 @@ namespace sfe{
             }
             void open_command_palette(){
                 cp.open();
-                set_textbox(get_overlay_top_edge(),COMMAND_PALETTE_FONT_SCALE,TextboxTargetType::COMMAND_PALETTE,&cp);
+                set_textbox(get_overlay_top_edge(),COMMAND_PALETTE_FONT_SCALE,{TextboxTargetType::COMMAND_PALETTE,&cp});
             }
-            void close_command_palette(){
-                _close_command_palette();
-                _reset_command_palette();
+            void start_autocomplete(ASTVisualNode& an){
+                facp.open(an);
+                set_textbox(get_overlay_top_edge(),COMMAND_PALETTE_FONT_SCALE,{TextboxTargetType::AUTOCOMPLETE,&facp});
             }
             void preedit_set(std::uint32_t begin,std::uint32_t span,const char* data){
                 CPPP_ASSERT(!begin);
@@ -249,24 +280,17 @@ namespace sfe{
                             case SDLK_BACKSPACE:
                                 textbox.backspace();
                                 break;
-                            case SDLK_ESCAPE:
-                                if(textbox.target_type() == TextboxTargetType::COMMAND_PALETTE){
-                                    close_command_palette();
-                                }else remove_textbox();
+                            default: 
+                                switch(textbox.target_type()){
+                                    case TextboxTargetType::COMMAND_PALETTE:
+                                        handle_key(cp,kp.key());
+                                        break;
+                                    case TextboxTargetType::AUTOCOMPLETE:
+                                        handle_key(facp,kp.key());
+                                        break;
+                                    default:;
+                                }
                                 break;
-                        }
-                        if(is_command_palette_open()) switch(kp.key()){
-                            case SDLK_RETURN:
-                                _close_command_palette();
-                                cp.execute_selected(*this);
-                                _reset_command_palette();
-                                return;
-                            case SDLK_DOWN:
-                                cp.next();
-                                return;
-                            case SDLK_UP:
-                                cp.prev();
-                                return;
                         }
                     }
                     return;
@@ -280,8 +304,8 @@ namespace sfe{
                     ce.keydown(kp);
                 }
             }
-            void render_code(const bbe::ErrorDatabase& edb,const NameDatabase& ndb,float scroll,bool altmode) const{
-                ce.render_full(gc,edb,ndb,cppp::rtl<cppp::fvec2>({10.0f,10.0f+gc.line_height()*0.65f+gc.ascender()-scroll}),altmode);
+            void render_code(const bbe::ErrorDatabase& edb,const Project& proj,float scroll,bool altmode) const{
+                ce.render_full(gc,edb,proj,cppp::rtl<cppp::fvec2>({10.0f,10.0f+gc.line_height()*0.65f+gc.ascender()-scroll}),altmode);
             }
             cppp::fvec3 get_overlay_top_edge() const{
                 float half_winw = gc.cmap().win_size().x()/2.0f;
@@ -291,11 +315,14 @@ namespace sfe{
                 if(pk.is_open()){
                     pk.render(gc,{gc.cmap().win_size().x()-310.0f,10.0f});
                 }
-                if(is_command_palette_open()){
-                    cppp::fvec3 top_edge = get_overlay_top_edge();
-                    cp.render(gc,{top_edge.x(),top_edge.y()},top_edge.z(),COMMAND_PALETTE_FONT_SCALE);
-                }
                 if(textbox){
+                    if(textbox.target_type() == TextboxTargetType::COMMAND_PALETTE){
+                        cppp::fvec3 top_edge = get_overlay_top_edge();
+                        cp.render(gc,{top_edge.x(),top_edge.y()},top_edge.z(),COMMAND_PALETTE_FONT_SCALE);
+                    }else if(textbox.target_type() == TextboxTargetType::AUTOCOMPLETE){
+                        cppp::fvec3 top_edge = get_overlay_top_edge();
+                        facp.render(gc,{top_edge.x(),top_edge.y()},top_edge.z(),COMMAND_PALETTE_FONT_SCALE);
+                    }
                     cppp::fvec2 cursor = textbox.position();
                     cursor.y() += gc.ascender() * textbox.scale();
                     gc.draw_text_at_cursor(textbox.text(),cursor,textbox.scale(),WHITE);

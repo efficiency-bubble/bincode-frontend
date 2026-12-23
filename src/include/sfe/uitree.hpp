@@ -13,15 +13,8 @@
 #include<vector>
 #include"commons.hpp"
 #include"graphics.hpp"
-#include"name.hpp"
+#include"project.hpp"
 namespace sfe{
-    #ifdef __INTELLISENSE__
-    #define SFE_ANNOT(t)
-    #else
-    // GCC please stop doing this to me
-    // https://gcc.gnu.org/bugzilla/show_bug.cgi?id=127427
-    #define SFE_ANNOT(t) [[=^^std::type_identity_t<t>]]
-    #endif
     class UICursor;
     class ASTVisualNode{
         std::vector<ASTVisualNode> _children;
@@ -141,10 +134,13 @@ namespace sfe{
                     _children[i].moved(node->children()[i]);
                 }
             }
-            void setp32(std::uint32_t p32){
-                node->setp32(p32);
+            std::uint32_t p32() const{
+                return node->p32();
             }
-            void draw(const GraphicsContext&,const bbe::ErrorDatabase&,const NameDatabase&,const UICursor&,cppp::fvec2& pos,float right,float left,bool altmode) const;
+            std::uint32_t& p32(){
+                return node->p32();
+            }
+            void draw(const GraphicsContext&,const bbe::ErrorDatabase&,const Project&,const UICursor&,cppp::fvec2& pos,float right,float left,bool altmode) const;
     };
     struct vn_from_dt_t{} constexpr inline vn_from_dt;
     struct vn_from_unknown_t{} constexpr inline vn_from_unknown;
@@ -369,7 +365,7 @@ namespace sfe{
             cppp::str& cname(){
                 return func->cname();
             }
-            void draw(const GraphicsContext&,const bbe::ErrorDatabase&,const NameDatabase&,const UICursor&,cppp::fvec2& pos,bool altmode) const;
+            void draw(const GraphicsContext&,const bbe::ErrorDatabase&,const Project&,const UICursor&,cppp::fvec2& pos,float left,bool smallcname,bool altmode) const;
     };
     class OverloadSetVisualNode{
         std::vector<FunctionVisualNode> _children;
@@ -409,7 +405,7 @@ namespace sfe{
                     f.updself(swp);
                 }
             }
-            void draw(const GraphicsContext&,const bbe::ErrorDatabase&,const NameDatabase&,const UICursor&,cppp::fvec2& pos,bool altmode) const;
+            void draw(const GraphicsContext&,const bbe::ErrorDatabase&,const Project&,const UICursor&,cppp::fvec2& pos,bool altmode) const;
     };
     class ProjectVisualNode{
         std::vector<OverloadSetVisualNode> _children;
@@ -451,7 +447,7 @@ namespace sfe{
                     _children.emplace_back(os);
                 }
             }
-            void draw(const GraphicsContext&,const bbe::ErrorDatabase&,const NameDatabase&,const UICursor&,cppp::fvec2& pos,bool altmode) const;
+            void draw(const GraphicsContext&,const bbe::ErrorDatabase&,const Project&,const UICursor&,cppp::fvec2& pos,bool altmode) const;
     };
     enum class VisualNodeType{
         A, T, O, F, P
