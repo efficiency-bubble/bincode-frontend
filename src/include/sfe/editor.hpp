@@ -30,8 +30,8 @@ namespace sfe{
             ProjectVisualNode& root(){
                 return _cursor.root();
             }
-            void render_full(const GraphicsContext& gc,const bbe::ErrorDatabase& errors,const Project& proj,cppp::fvec2& pos,bool altmode) const{
-                root().draw(gc,errors,proj,_cursor,pos,altmode);
+            void render_full(const GraphicsContext& gc,const Project& proj,cppp::fvec2& pos,bool altmode,ASTDNDContext& adc){
+                root().draw(gc,proj,_cursor,pos,altmode,adc);
             }
             const UICursor& cursor() const{
                 return _cursor;
@@ -162,6 +162,7 @@ namespace sfe{
         Toast _toast;
         Textbox textbox;
         cppp::str preedit;
+        ASTDNDContext _adc;
         template<typename Pal>
         void handle_key(Pal& pal,SDL_Keycode key){
             switch(key){
@@ -222,6 +223,12 @@ namespace sfe{
             }
             CodeEntry& code(){
                 return ce;
+            }
+            const ASTDNDContext& adc() const{
+                return _adc;
+            }
+            ASTDNDContext& adc(){
+                return _adc;
             }
             void open_command_palette(){
                 cp.open();
@@ -304,14 +311,14 @@ namespace sfe{
                     ce.keydown(kp);
                 }
             }
-            void render_code(const bbe::ErrorDatabase& edb,const Project& proj,float scroll,bool altmode) const{
-                ce.render_full(gc,edb,proj,cppp::rtl<cppp::fvec2>({10.0f,10.0f+gc.line_height()*0.65f+gc.ascender()-scroll}),altmode);
+            void render_code(float scroll,bool altmode){
+                ce.render_full(gc,*pr,cppp::rtl<cppp::fvec2>({10.0f,10.0f+gc.line_height()*0.65f+gc.ascender()-scroll}),altmode,_adc);
             }
             cppp::fvec3 get_overlay_top_edge() const{
                 float half_winw = gc.cmap().win_size().x()/2.0f;
                 return {half_winw*0.4f,10.0f,half_winw*1.2f};
             }
-            void render_overlay() const{
+            void render_overlay(){
                 if(pk.is_open()){
                     pk.render(gc,{gc.cmap().win_size().x()-310.0f,10.0f});
                 }
@@ -328,6 +335,7 @@ namespace sfe{
                     gc.draw_text_at_cursor(textbox.text(),cursor,textbox.scale(),WHITE);
                     gc.draw_text_at_cursor(preedit,cursor,textbox.scale(),WHITE);
                 }
+                _adc.draw(gc,*pr,ce.cursor(),gc.cmap().win_size().x()-10.0f,false);
             }
     };
 }

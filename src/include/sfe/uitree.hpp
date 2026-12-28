@@ -5,6 +5,7 @@
 #include<cppp/assert.hpp>
 #include<cppp/string.hpp> // AVN rendering
 #include<cppp/vector.hpp>
+#include<cppp/rtl.hpp>
 #include<bbe/type.hpp>
 #include<bbe/ast.hpp>
 #include<bbe/gc.hpp>
@@ -16,6 +17,9 @@
 #include"project.hpp"
 namespace sfe{
     class UICursor;
+    class ASTDNDContext;
+    class ASTVisualNode;
+    void draw_astnode(const bbe::ASTNode&,std::vector<ASTVisualNode>&,const GraphicsContext&,const Project&,const UICursor&,ASTVisualNode* avn,cppp::fvec2& pos,float right,float left,bool altmode,ASTDNDContext&);
     class ASTVisualNode{
         std::vector<ASTVisualNode> _children;
         mutable bbe::ASTNode* node;
@@ -33,6 +37,7 @@ namespace sfe{
         public:
             struct no_populate_t{};
             constexpr static no_populate_t no_populate{};
+            ASTVisualNode() : node(nullptr){}
             ASTVisualNode(no_populate_t,bbe::ASTNode& n) : node(&n){}
             ASTVisualNode(bbe::ASTNode& n) : ASTVisualNode(no_populate,n){
                 populate();
@@ -42,6 +47,12 @@ namespace sfe{
             }
             std::span<ASTVisualNode> children(){
                 return _children;
+            }
+            explicit operator bool() const{
+                return node;
+            }
+            void unset(){
+                node = nullptr;
             }
             const bbe::ASTNode& get() const{
                 return *node;
@@ -81,6 +92,10 @@ namespace sfe{
             };
             NodeHandle modify(){
                 return *this;
+            }
+            bbe::ASTNode pop(){
+                _children.clear();
+                return std::exchange(*node,{bbe::NodeType::NTYPE});
             }
             void erase(std::uint32_t i){
                 node->children().erase(i);
@@ -140,7 +155,74 @@ namespace sfe{
             std::uint32_t& p32(){
                 return node->p32();
             }
-            void draw(const GraphicsContext&,const bbe::ErrorDatabase&,const Project&,const UICursor&,cppp::fvec2& pos,float right,float left,bool altmode) const;
+            void draw(const GraphicsContext& gc,const Project& proj,const UICursor& uic,cppp::fvec2& pos,float right,float left,bool altmode,ASTDNDContext& adc){
+                draw_astnode(*node,_children,gc,proj,uic,this,pos,right,left,altmode,adc);
+            }
+    };
+    class ASTDNDContext{
+        [[no_unique_address]] bbe::ASTNode an;
+        bool _requested;
+        std::vector<ASTVisualNode> _children;
+        ASTVisualNode* source;
+        ASTVisualNode* candidate;
+        cppp::fvec2 mouse_pos;
+        cppp::fvec2 hold_offset;
+        void deposit(ASTVisualNode& dst){
+            *dst.modify() = std::move(an);
+            _children.clear();
+            source = nullptr;
+        }
+        public:
+            ASTDNDContext() : an(bbe::NodeType::NTYPE), _requested(false), source(nullptr), candidate(nullptr){}
+            cppp::fvec2 position() const{
+                return mouse_pos;
+            }
+            cppp::fvec2& position(){
+                return mouse_pos;
+            }
+            void request_drag(){
+                CPPP_ASSERT(!source);
+                _requested = true;
+            }
+            void unrequest_drag(){
+                _requested = false;
+            }
+            bool drag_requested() const{
+                return _requested;
+            }
+            bool held() const{
+                return source;
+            }
+            void present_candidate(ASTVisualNode& cand){
+                candidate = &cand;
+            }
+            void extract(ASTVisualNode& nd,cppp::fvec2 top_left){
+                CPPP_ASSERT(_requested);
+                CPPP_ASSERT(_children.empty());
+                an = nd.pop();
+                _requested = false;
+                source = &nd;
+                for(auto& c : an.children()){
+                    _children.emplace_back(c);
+                }
+                hold_offset = mouse_pos - top_left;
+            }
+            void drop(){
+                if(candidate){
+                    deposit(*candidate);
+                }else{
+                    deposit(*source);
+                }
+            }
+            void draw(const GraphicsContext& gc,const Project& proj,const UICursor& uic,float right,bool altmode) const{
+                if(source){
+                    cppp::fvec2 hold_pos = mouse_pos - hold_offset;
+                    CPPP_ASSERT(!_requested);
+                    // *this will not be modified if _requested is false, so we're safe to const_cast even if we're const.
+                    // same for _children.
+                    draw_astnode(an,const_cast<std::vector<ASTVisualNode>&>(_children),gc,proj,uic,nullptr,hold_pos,right,hold_pos.x(),altmode,const_cast<ASTDNDContext&>(*this));
+                }
+            }
     };
     struct vn_from_dt_t{} constexpr inline vn_from_dt;
     struct vn_from_unknown_t{} constexpr inline vn_from_unknown;
@@ -365,7 +447,7 @@ namespace sfe{
             cppp::str& cname(){
                 return func->cname();
             }
-            void draw(const GraphicsContext&,const bbe::ErrorDatabase&,const Project&,const UICursor&,cppp::fvec2& pos,float left,bool smallcname,bool altmode) const;
+            void draw(const GraphicsContext&,const Project&,const UICursor&,cppp::fvec2& pos,float left,bool smallcname,bool altmode,ASTDNDContext&);
     };
     class OverloadSetVisualNode{
         std::vector<FunctionVisualNode> _children;
@@ -405,7 +487,7 @@ namespace sfe{
                     f.updself(swp);
                 }
             }
-            void draw(const GraphicsContext&,const bbe::ErrorDatabase&,const Project&,const UICursor&,cppp::fvec2& pos,bool altmode) const;
+            void draw(const GraphicsContext&,const Project&,const UICursor&,cppp::fvec2& pos,bool altmode,ASTDNDContext&);
     };
     class ProjectVisualNode{
         std::vector<OverloadSetVisualNode> _children;
@@ -447,7 +529,7 @@ namespace sfe{
                     _children.emplace_back(os);
                 }
             }
-            void draw(const GraphicsContext&,const bbe::ErrorDatabase&,const Project&,const UICursor&,cppp::fvec2& pos,bool altmode) const;
+            void draw(const GraphicsContext&,const Project&,const UICursor&,cppp::fvec2& pos,bool altmode,ASTDNDContext&);
     };
     enum class VisualNodeType{
         A, T, O, F, P

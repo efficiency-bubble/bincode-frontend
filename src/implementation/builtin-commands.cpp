@@ -137,8 +137,8 @@ namespace sfe::commands{
             return std::chrono::duration_cast<µs>(dur);
         }
     }
-    void interpret(Window& ed,cppp::sv,void* edb){
-        if(!static_cast<bbe::ErrorDatabase*>(edb)->empty()) return;
+    void interpret(Window& ed,cppp::sv,void*){
+        if(!ed.project().errors().empty()) return;
         try{
             cppp::str rbuf;
             {
@@ -151,7 +151,6 @@ namespace sfe::commands{
                 µs delta = time_execution([&]{
                     bbe::inter::stringify(compiled.call(entry,{bbe::inter::uint32v{10}}),rbuf);
                 });
-                std::span<int> a;
                 if(delta.count() < 1000){
                     cppp::format_to<u8" in {} µs (dfg inter)"_ts>(rbuf,delta.count());
                 }else{
@@ -174,8 +173,8 @@ namespace sfe::commands{
             ed.toast().reset(cppp::tou8(std::string_view(e.what())),3s);
         }
     }
-    void compile_and_run(Window& ed,cppp::sv,void* edb){
-        if(!static_cast<bbe::ErrorDatabase*>(edb)->empty()) return;
+    void compile_and_run(Window& ed,cppp::sv,void*){
+        if(!ed.project().errors().empty()) return;
         try{
             cppp::str rbuf;
             {

@@ -3,6 +3,7 @@
 #include<sfe/name.hpp>
 #include<sfe/builtin-commands.hpp>
 #include<sfe/achievements.hpp>
+#include<cppp/static-functor.hpp>
 #include<cppp/format.hpp>
 #include<cppp/debug.hpp>
 #include<cppp/int.hpp>
@@ -231,7 +232,6 @@ int main(){
         }
     }
     sfe::Project proj;
-    bbe::ErrorDatabase edb;
     sfe::NodeKeyConfig kc;
     kc.register_can({sfe::KeyModifiers::SHIFT,SDLK_9},{bbe::NodeType::CALL,0,2});
     kc.register_can(SDLK_SEMICOLON,{bbe::NodeType::COMMA,0,2});
@@ -310,15 +310,17 @@ int main(){
     );
     ed.add_command(u8"exit"s,sfe::commands::quit);
     ed.add_command(u8"debug selection"s,SDLK_F7,sfe::commands::debug_selection);
-    ed.add_command(u8"compile code for x86"s,SDLK_F6,{sfe::commands::compile_and_run,&edb});
-    ed.add_command(u8"interpret code"s,SDLK_F5,{sfe::commands::interpret,&edb});
+    ed.add_command(u8"compile code for x86"s,SDLK_F6,sfe::commands::compile_and_run);
+    ed.add_command(u8"interpret code"s,SDLK_F5,sfe::commands::interpret);
     
     const float SCROLL_SENSITIVITY = 1.0f;
     const float ZOOM_SENSITIVITY = 0.3f;
     const float MIN_ZOOM = 0.05f;
     float y_scroll = 0.0f;
-    
+    SDL_Cursor* arrow = SDL_GetDefaultCursor();
+    std::unique_ptr<SDL_Cursor,cppp::static_functor<SDL_DestroyCursor>> hold{SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_MOVE)};
     while(true){
+        ed.adc().unrequest_drag();
         const bool* keys = SDL_GetKeyboardState(nullptr);
         for(const auto& e : sgl::events()){
             switch(e.type){
@@ -327,7 +329,7 @@ int main(){
                     glViewport(0,0,e.window.data1,e.window.data2);
                     break;
                 case SDL_EVENT_WINDOW_RESIZED:
-                    ed.graphics_context().update_window(cppp::fvec2(cppp::vec2(e.window.data1,e.window.data2))/ed.system_window().display_scale());
+                    ed.graphics_context().update_window(cppp::fvec2(cppp::ivec2(e.window.data1,e.window.data2))/ed.system_window().display_scale());
                     break;
                 case SDL_EVENT_TEXT_EDITING:
                     ed.preedit_set(static_cast<std::uint32_t>(e.edit.start),static_cast<std::uint32_t>(e.edit.length),e.edit.text);
@@ -342,10 +344,10 @@ int main(){
                     if(ed.is_textbox_open() || ed.color_picker().is_open() || !keydown(ed.toast(),proj,ed,kc,kp)){
                         ed.keydown(kp);
                     }
-                    edb.clear();
+                    proj.errors().clear();
                     for(auto& f : proj.entities().functions()){
                         if(!f.is_intrin()){
-                            f.recalculate_types(proj.entities(),edb);
+                            f.recalculate_types(proj.entities(),proj.errors());
                         }
                     }
                     for(const auto pel : ed.code().cursor().path_elements() | std::views::reverse){
@@ -364,6 +366,17 @@ int main(){
                         y_scroll = std::max(y_scroll - e.wheel.y * SCROLL_SENSITIVITY * ed.graphics_context().line_height(),0.0f);
                     }
                     break;
+                case SDL_EVENT_MOUSE_BUTTON_DOWN:
+                    if(!ed.adc().held()){
+                        ed.adc().request_drag();
+                    }
+                    break;
+                case SDL_EVENT_MOUSE_BUTTON_UP:
+                    if(ed.adc().held()){
+                        ed.adc().drop();
+                        SDL_SetCursor(arrow);
+                    }
+                    break;
             }
         }
         if(ed.color_picker().is_open()){
@@ -376,7 +389,11 @@ int main(){
             ed.color_picker().set_hsv(hsv);
         }
         glClear(GL_COLOR_BUFFER_BIT);
-        ed.render_code(edb,proj,y_scroll,keys[SDL_SCANCODE_LALT]);
+        bool wants_drag = ed.adc().drag_requested();
+        ed.render_code(y_scroll,keys[SDL_SCANCODE_LALT]);
+        if(wants_drag && ed.adc().held()){
+            SDL_SetCursor(hold.get());
+        }
         if(ed.toast().alive()){
             ed.graphics_context().draw_text(ed.toast().message(),{10.0f,10.0f+ed.graphics_context().ascender()*0.6f},0.6f,{1.0f,0.0f,0.0f});
         }
@@ -385,12 +402,14 @@ int main(){
             constexpr static float DIAG_TEXT_SCALE = 0.65f;
             float winheight_f = ed.graphics_context().cmap().win_size().y();
             float y = winheight_f * 0.75f + ed.graphics_context().ascender()*DIAG_TEXT_SCALE;
-            for(const auto& em : edb.query(&an)){
+            for(const auto& em : proj.errors().query(&an)){
                 ed.graphics_context().draw_text(em.reason(),{10.0f,y},DIAG_TEXT_SCALE,{1.0f,0.0f,0.0f});
             }
             bbe::type_id rt = an.result_type();
             ed.graphics_context().draw_text(rt==bbe::T_ERROR?u8"error-type"s:proj.names().display_type_name(proj.entities().types()[rt]),{10.0f,winheight_f-8.0f+ed.graphics_context().descender()*DIAG_TEXT_SCALE},DIAG_TEXT_SCALE,coltype(rt,proj.entities().types()));
         }
+        SDL_GetMouseState(&ed.adc().position().x(),&ed.adc().position().y());
+        ed.adc().position() /= SDL_GetWindowDisplayScale(ed.system_window().native_handle());
         ed.render_overlay();
         #ifdef SFE_ENABLE_ACHIEVEMENTS
         adb.queue.render(ed.graphics_context(),{10.0f,10.0f});

@@ -4,6 +4,7 @@
 namespace sfe{
     class Project{
         bbe::ProjectEntitiesPool decl;
+        bbe::ErrorDatabase edb;
         NameDatabase name;
         public:
             Project() = default;
@@ -12,6 +13,12 @@ namespace sfe{
             }
             bbe::ProjectEntitiesPool& entities(){
                 return decl;
+            }
+            const bbe::ErrorDatabase& errors() const{
+                return edb;
+            }
+            bbe::ErrorDatabase& errors(){
+                return edb;
             }
             const NameDatabase& names() const{
                 return name;
